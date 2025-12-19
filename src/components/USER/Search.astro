@@ -1,0 +1,617 @@
+<div class="search-wrapper relative">
+  <!-- Mobile Search Button -->
+  <button
+    id="mobile-search-btn"
+    class="md:hidden p-2 hover:bg-muted rounded-lg transition-colors"
+    aria-label="Search"
+  >
+    <svg
+      id="mobile-search-icon"
+      class="w-5 h-5"
+      fill="none"
+      stroke="currentColor"
+      viewBox="0 0 24 24"
+    >
+      <path
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        stroke-width="2"
+        d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+    </svg>
+  </button>
+
+  <!-- Mobile Search Modal -->
+  <div
+    id="mobile-search-modal"
+    class="fixed inset-0 bg-background z-50 hidden md:hidden"
+  >
+    <div class="flex flex-col h-full">
+      <!-- Modal Header -->
+      <div class="flex items-center gap-3 p-4 border-b">
+        <button
+          id="close-mobile-search"
+          class="p-2 hover:bg-muted rounded-lg transition-colors flex-shrink-0"
+          aria-label="Close search"
+        >
+          <svg
+            class="w-5 h-5"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
+          </svg>
+        </button>
+        <div class="relative flex-1">
+          <input
+            type="search"
+            id="mobile-search-input"
+            placeholder="Cari artikel atau halaman..."
+            autocomplete="off"
+            class="w-full pl-10 pr-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 bg-background text-foreground"
+          />
+          <svg
+            class="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+          </svg>
+          <div
+            id="mobile-search-loading"
+            class="hidden absolute right-3 top-1/2 -translate-y-1/2"
+          >
+            <svg
+              class="animate-spin h-4 w-4 text-primary"
+              xmlns="http://www.w3.org/2000/svg"
+              fill="none"
+              viewBox="0 0 24 24"
+            >
+              <circle
+                class="opacity-25"
+                cx="12"
+                cy="12"
+                r="10"
+                stroke="currentColor"
+                stroke-width="4"></circle>
+              <path
+                class="opacity-75"
+                fill="currentColor"
+                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+              ></path>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mobile Search Results -->
+      <div id="mobile-search-results" class="flex-1 overflow-y-auto p-4">
+        <div id="mobile-results-content"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Desktop Search - Icon Only (Collapsible) -->
+  <div class="hidden md:block relative">
+    <!-- Search Icon Button -->
+    <button
+      id="search-btn"
+      class="p-2 hover:bg-muted rounded-lg transition-colors"
+      aria-label="Search"
+      type="button"
+    >
+      <svg
+        id="desktop-search-icon"
+        class="w-5 h-5"
+        fill="none"
+        stroke="currentColor"
+        viewBox="0 0 24 24"
+      >
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+      </svg>
+    </button>
+
+    <!-- Expandable Search Input Overlay -->
+    <div id="search-overlay" class="hidden absolute right-0 top-0 z-[60]">
+      <div class="relative">
+        <input
+          type="search"
+          id="search-input"
+          placeholder="Cari artikel atau halaman..."
+          autocomplete="off"
+          class="pl-10 pr-10 py-2 border rounded-lg w-80 focus:outline-none focus:ring-2 focus:ring-primary/20 bg-background text-foreground shadow-lg"
+        />
+        <svg
+          class="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+        </svg>
+
+        <!-- Close button -->
+        <button
+          id="search-close-btn"
+          class="absolute right-3 top-1/2 -translate-y-1/2 p-1 hover:bg-muted rounded transition-colors"
+          type="button"
+          aria-label="Close search"
+        >
+          <svg
+            class="w-4 h-4"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M6 18L18 6M6 6l12 12"></path>
+          </svg>
+        </button>
+
+        <!-- Loading indicator -->
+        <div
+          id="search-loading"
+          class="hidden absolute right-10 top-1/2 -translate-y-1/2"
+        >
+          <svg
+            class="animate-spin h-4 w-4 text-primary"
+            xmlns="http://www.w3.org/2000/svg"
+            fill="none"
+            viewBox="0 0 24 24"
+          >
+            <circle
+              class="opacity-25"
+              cx="12"
+              cy="12"
+              r="10"
+              stroke="currentColor"
+              stroke-width="4"></circle>
+            <path
+              class="opacity-75"
+              fill="currentColor"
+              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+            ></path>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Search Results Dropdown -->
+      <div
+        id="search-results"
+        class="hidden absolute top-full right-0 mt-2 w-full md:w-96 bg-card border rounded-lg shadow-lg max-h-96 overflow-y-auto z-[70]"
+      >
+        <div id="results-content" class="p-2 space-y-2"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .search-wrapper {
+    @apply hidden md:block;
+  }
+
+  .search-result-item {
+    @apply flex gap-3 p-3 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors cursor-pointer;
+  }
+
+  .search-result-item img {
+    @apply w-16 h-16 object-cover rounded;
+  }
+
+  .search-section-title {
+    @apply text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider px-3 py-2 bg-gray-50 dark:bg-gray-900;
+  }
+</style>
+
+<script is:inline>
+  let searchTimeout;
+  const searchBtn = document.getElementById("search-btn");
+  const searchOverlay = document.getElementById("search-overlay");
+  const searchInput = document.getElementById("search-input");
+  const searchCloseBtn = document.getElementById("search-close-btn");
+  const searchResults = document.getElementById("search-results");
+  const resultsContent = document.getElementById("results-content");
+  const searchLoading = document.getElementById("search-loading");
+
+  // Toggle search overlay
+  if (searchBtn) {
+    searchBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (searchOverlay) {
+        searchOverlay.classList.remove("hidden");
+        // Focus input after opening
+        setTimeout(() => {
+          if (searchInput) searchInput.focus();
+        }, 50);
+      }
+    });
+  }
+
+  // Close search overlay
+  function closeSearch() {
+    if (searchOverlay) {
+      searchOverlay.classList.add("hidden");
+    }
+    if (searchResults) {
+      searchResults.classList.add("hidden");
+    }
+    if (searchInput) {
+      searchInput.value = "";
+    }
+    if (resultsContent) {
+      resultsContent.innerHTML = "";
+    }
+  }
+
+  if (searchCloseBtn) {
+    searchCloseBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      closeSearch();
+    });
+  }
+
+  // Close when clicking outside
+  document.addEventListener("click", (e) => {
+    if (
+      searchOverlay &&
+      !searchOverlay.contains(e.target) &&
+      !searchBtn.contains(e.target)
+    ) {
+      closeSearch();
+    }
+  });
+
+  // Prevent closing when clicking inside overlay
+  if (searchOverlay) {
+    searchOverlay.addEventListener("click", (e) => {
+      e.stopPropagation();
+    });
+  }
+
+  if (searchInput) {
+    // Handle Enter key to go to full search results
+    searchInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        const query = e.target.value.trim();
+        if (query.length >= 2) {
+          window.location.href = `/search?q=${encodeURIComponent(query)}`;
+        }
+      }
+      // Close on Escape
+      if (e.key === "Escape") {
+        closeSearch();
+      }
+    });
+
+    searchInput.addEventListener("input", (e) => {
+      const query = e.target.value.trim();
+
+      // Clear previous timeout
+      clearTimeout(searchTimeout);
+
+      // Hide results if query is too short
+      if (query.length < 2) {
+        searchResults.classList.add("hidden");
+        return;
+      }
+
+      // Show loading
+      searchLoading.classList.remove("hidden");
+
+      // Debounce search
+      searchTimeout = setTimeout(async () => {
+        try {
+          const response = await fetch(
+            `/api/search?q=${encodeURIComponent(query)}`
+          );
+          const data = await response.json();
+
+          // Hide loading
+          searchLoading.classList.add("hidden");
+
+          if (data.success) {
+            displayResults(data);
+          } else {
+            displayError(data.message || "Pencarian gagal");
+          }
+        } catch (error) {
+          searchLoading.classList.add("hidden");
+          displayError("Terjadi kesalahan saat mencari");
+          console.error("Search error:", error);
+        }
+      }, 300); // Wait 300ms after user stops typing
+    });
+
+    // Show results when input is focused and has value
+    searchInput.addEventListener("focus", () => {
+      if (searchInput.value.trim().length >= 2 && resultsContent.innerHTML) {
+        searchResults.classList.remove("hidden");
+      }
+    });
+  }
+
+  function displayResults(data) {
+    const { articles, pages, total } = data;
+
+    if (total === 0) {
+      resultsContent.innerHTML = `
+        <div class="p-4 text-center text-gray-500 dark:text-gray-400">
+          <svg class="w-12 h-12 mx-auto mb-2 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+          </svg>
+          <p>Tidak ada hasil ditemukan</p>
+        </div>
+      `;
+      searchResults.classList.remove("hidden");
+      return;
+    }
+
+    let html = "";
+
+    // Display articles
+    if (articles && articles.length > 0) {
+      html += '<div class="search-section-title">Artikel</div>';
+      articles.forEach((article) => {
+        const image = article.featured_image || "/images/default-article.jpg";
+        const excerpt = article.excerpt
+          ? article.excerpt.substring(0, 80) + "..."
+          : "";
+        const date = new Date(article.created_at).toLocaleDateString("id-ID", {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+        });
+
+        html += `
+          <a href="/article/${article.slug}" class="search-result-item flex gap-3 space-y-4    ">
+            <img class="w-10 h-10 objec-cover" src="${image}" alt="${article.title}" />
+            <div class="flex-1 gap-2">
+              <h4 class="font-semibold text-sm text-gray-900 dark:text-gray-100 line-clamp-2">${article.title}</h4>
+     
+              ${excerpt ? `<p class="text-xs text-gray-600 dark:text-gray-300 mt-1 line-clamp-2">${excerpt}</p>` : ""}
+            </div>
+          </a>
+        `;
+      });
+    }
+
+    // Display pages
+    if (pages && pages.length > 0) {
+      html += '<div class="search-section-title">Halaman</div>';
+      pages.forEach((page) => {
+        html += `
+          <a href="/${page.slug}" class="search-result-item block">
+            <div class="w-16 h-16 bg-[#41317D]/10 rounded flex items-center justify-center">
+              <svg class="w-8 h-8 text-[#41317D]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+              </svg>
+            </div>
+            <div class="flex-1">
+              <h4 class="font-semibold text-sm text-gray-900 dark:text-gray-100">${page.title}</h4>
+              <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Halaman Statis</p>
+            </div>
+          </a>
+        `;
+      });
+    }
+
+    // Show total results with link to view all
+    const currentQuery = searchInput.value;
+    html += `
+      <div class="border-t border-gray-200 dark:border-gray-700 p-3">
+        <a href="/search?q=${encodeURIComponent(currentQuery)}" class="block text-center text-sm text-[#41317D] hover:underline font-semibold">
+          Lihat Semua Hasil (${total})
+        </a>
+      </div>
+    `;
+
+    resultsContent.innerHTML = html;
+    searchResults.classList.remove("hidden");
+  }
+
+  function displayError(message) {
+    resultsContent.innerHTML = `
+      <div class="p-4 text-center text-red-500">
+        <svg class="w-12 h-12 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+        </svg>
+        <p>${message}</p>
+      </div>
+    `;
+    searchResults.classList.remove("hidden");
+  }
+</script>
+
+<script is:inline>
+  // Mobile Search Handler
+  const mobileSearchBtn = document.getElementById("mobile-search-btn");
+  const mobileSearchModal = document.getElementById("mobile-search-modal");
+  const closeMobileSearch = document.getElementById("close-mobile-search");
+  const mobileSearchInput = document.getElementById("mobile-search-input");
+  const mobileResultsContent = document.getElementById(
+    "mobile-results-content"
+  );
+  const mobileSearchLoading = document.getElementById("mobile-search-loading");
+
+  let mobileSearchTimeout;
+
+  if (mobileSearchBtn) {
+    mobileSearchBtn.addEventListener("click", () => {
+      if (mobileSearchModal) {
+        mobileSearchModal.classList.remove("hidden");
+        document.body.style.overflow = "hidden";
+        // Focus input after modal opens
+        setTimeout(() => {
+          if (mobileSearchInput) mobileSearchInput.focus();
+        }, 100);
+      }
+    });
+  }
+
+  if (closeMobileSearch) {
+    closeMobileSearch.addEventListener("click", () => {
+      if (mobileSearchModal) {
+        mobileSearchModal.classList.add("hidden");
+        document.body.style.overflow = "auto";
+        if (mobileSearchInput) mobileSearchInput.value = "";
+        if (mobileResultsContent) mobileResultsContent.innerHTML = "";
+      }
+    });
+  }
+
+  if (mobileSearchInput) {
+    // Handle Enter key
+    mobileSearchInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        const query = e.target.value.trim();
+        if (query.length >= 2) {
+          window.location.href = `/search?q=${encodeURIComponent(query)}`;
+        }
+      }
+    });
+
+    mobileSearchInput.addEventListener("input", (e) => {
+      const query = e.target.value.trim();
+
+      clearTimeout(mobileSearchTimeout);
+
+      if (query.length < 2) {
+        if (mobileResultsContent) mobileResultsContent.innerHTML = "";
+        return;
+      }
+
+      if (mobileSearchLoading) mobileSearchLoading.classList.remove("hidden");
+
+      mobileSearchTimeout = setTimeout(async () => {
+        try {
+          const response = await fetch(
+            `/api/search?q=${encodeURIComponent(query)}`
+          );
+          const data = await response.json();
+
+          if (mobileSearchLoading) mobileSearchLoading.classList.add("hidden");
+
+          if (data.success) {
+            displayMobileResults(data);
+          } else {
+            displayMobileError(data.message || "Pencarian gagal");
+          }
+        } catch (error) {
+          if (mobileSearchLoading) mobileSearchLoading.classList.add("hidden");
+          displayMobileError("Terjadi kesalahan saat mencari");
+          console.error("Mobile search error:", error);
+        }
+      }, 300);
+    });
+  }
+
+  function displayMobileResults(data) {
+    const { articles, pages, total } = data;
+
+    if (total === 0) {
+      if (mobileResultsContent) {
+        mobileResultsContent.innerHTML = `
+          <div class="p-8 text-center text-muted-foreground">
+            <svg class="w-16 h-16 mx-auto mb-4 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+            </svg>
+            <p class="text-lg">Tidak ada hasil ditemukan</p>
+          </div>
+        `;
+      }
+      return;
+    }
+
+    let html = "";
+
+    if (articles && articles.length > 0) {
+      html +=
+        '<div class="mb-4"><h3 class="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Artikel</h3><div class="space-y-2">';
+      articles.forEach((article) => {
+        const image = article.featured_image || "/images/default-article.jpg";
+        const excerpt = article.excerpt
+          ? article.excerpt.substring(0, 100) + "..."
+          : "";
+
+        html += `
+          <a href="/article/${article.slug}" class="flex gap-3 p-3 rounded-lg hover:bg-muted transition-colors">
+            <img class="w-16 h-16 rounded object-cover flex-shrink-0" src="${image}" alt="${article.title}" />
+            <div class="flex-1 min-w-0">
+              <h4 class="font-semibold text-sm line-clamp-2 mb-1">${article.title}</h4>
+              ${excerpt ? `<p class="text-xs text-muted-foreground line-clamp-2">${excerpt}</p>` : ""}
+            </div>
+          </a>
+        `;
+      });
+      html += "</div></div>";
+    }
+
+    if (pages && pages.length > 0) {
+      html +=
+        '<div class="mb-4"><h3 class="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Halaman</h3><div class="space-y-2">';
+      pages.forEach((page) => {
+        html += `
+          <a href="/${page.slug}" class="flex gap-3 p-3 rounded-lg hover:bg-muted transition-colors">
+            <div class="w-16 h-16 bg-primary/10 rounded flex items-center justify-center flex-shrink-0">
+              <svg class="w-8 h-8 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+              </svg>
+            </div>
+            <div class="flex-1 min-w-0">
+              <h4 class="font-semibold text-sm">${page.title}</h4>
+              <p class="text-xs text-muted-foreground mt-1">Halaman Statis</p>
+            </div>
+          </a>
+        `;
+      });
+      html += "</div></div>";
+    }
+
+    const currentQuery = mobileSearchInput ? mobileSearchInput.value : "";
+    html += `
+      <div class="border-t pt-4 mt-4">
+        <a href="/search?q=${encodeURIComponent(currentQuery)}" class="block text-center py-3 px-4 bg-primary text-primary-foreground rounded-lg font-semibold hover:bg-primary/90 transition-colors">
+          Lihat Semua Hasil (${total})
+        </a>
+      </div>
+    `;
+
+    if (mobileResultsContent) {
+      mobileResultsContent.innerHTML = html;
+    }
+  }
+
+  function displayMobileError(message) {
+    if (mobileResultsContent) {
+      mobileResultsContent.innerHTML = `
+        <div class="p-8 text-center text-destructive">
+          <svg class="w-16 h-16 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+          </svg>
+          <p class="text-lg">${message}</p>
+        </div>
+      `;
+    }
+  }
+</script>

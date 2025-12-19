@@ -1,0 +1,90 @@
+---
+interface Props {
+  primaryColor?: string;
+}
+
+const { primaryColor = "221.2 83.2% 53.3%" } = Astro.props;
+---
+
+<!-- Go to Top Button -->
+<button
+  id="go-to-top"
+  class="fixed bottom-8 right-8 p-3 rounded-full shadow-lg transition-all duration-300 opacity-0 invisible translate-y-4 z-50 hover:scale-110 active:scale-95"
+  style={`background-color: hsl(${primaryColor})`}
+  aria-label="Kembali ke atas"
+  title="Kembali ke atas"
+>
+  <svg
+    class="w-6 h-6 text-white"
+    fill="none"
+    stroke="currentColor"
+    viewBox="0 0 24 24"
+  >
+    <path
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      stroke-width="2"
+      d="M5 10l7-7m0 0l7 7m-7-7v18"></path>
+  </svg>
+</button>
+
+<style>
+  #go-to-top.show {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+  }
+
+  #go-to-top:hover {
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.2);
+  }
+
+  @media (max-width: 768px) {
+    #go-to-top {
+      bottom: 1.5rem;
+      right: 1.5rem;
+      padding: 0.625rem;
+    }
+
+    #go-to-top svg {
+      width: 1.25rem;
+      height: 1.25rem;
+    }
+  }
+</style>
+
+<script>
+  // Go to Top functionality
+  document.addEventListener("astro:page-load", initGoToTop);
+  document.addEventListener("DOMContentLoaded", initGoToTop);
+
+  function initGoToTop() {
+    const goToTopBtn = document.getElementById("go-to-top");
+
+    if (!goToTopBtn) return;
+
+    // Show/hide button based on scroll position
+    function toggleButton() {
+      if (window.scrollY > 300) {
+        goToTopBtn.classList.add("show");
+      } else {
+        goToTopBtn.classList.remove("show");
+      }
+    }
+
+    // Scroll to top smoothly
+    function scrollToTop() {
+      window.scrollTo({
+        top: 0,
+        behavior: "smooth",
+      });
+    }
+
+    // Event listeners
+    window.addEventListener("scroll", toggleButton);
+    goToTopBtn.addEventListener("click", scrollToTop);
+
+    // Initial check
+    toggleButton();
+  }
+</script>

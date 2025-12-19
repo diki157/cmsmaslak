@@ -1,0 +1,677 @@
+---
+import AdminLayout from "@/layouts/AdminLayout.astro";
+import Card from "@/components/ui/Card.astro";
+import CardContent from "@/components/ui/CardContent.astro";
+import Button from "@/components/ui/Button.astro";
+import {
+  SquarePen,
+  Trash2,
+  Search,
+  Filter,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
+  Eye,
+} from "@lucide/astro";
+import { getDB } from "@/lib/db";
+
+// Get query parameters
+const url = new URL(Astro.request.url);
+const currentPage = parseInt(url.searchParams.get("page") || "1");
+const searchQuery = url.searchParams.get("search") || "";
+const statusFilter = url.searchParams.get("status") || "";
+const sortBy = url.searchParams.get("sort") || "created_at";
+const sortOrder = url.searchParams.get("order") || "desc";
+
+const itemsPerPage = 10;
+const offset = (currentPage - 1) * itemsPerPage;
+
+const pool = await getDB();
+let pages = [];
+let totalPages = 0;
+let totalItems = 0;
+
+if (pool) {
+  // Ensure table exists (legacy check, can be removed if migration is reliable)
+  await pool.query(`
+        CREATE TABLE IF NOT EXISTS pages (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            title VARCHAR(255) NOT NULL,
+            slug VARCHAR(255) NOT NULL UNIQUE,
+            content LONGTEXT,
+            status VARCHAR(50) DEFAULT 'draft',
+            keywords TEXT,
+            thumbnail LONGTEXT,
+            thumbnail_alt VARCHAR(255),
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        )
+    `);
+
+  // Build WHERE clause
+  let whereClause = "WHERE 1=1";
+  const queryParams: any[] = [];
+
+  if (searchQuery) {
+    whereClause += " AND (title LIKE ? OR slug LIKE ?)";
+    const searchPattern = `%${searchQuery}%`;
+    queryParams.push(searchPattern, searchPattern);
+  }
+
+  if (statusFilter) {
+    whereClause += " AND status = ?";
+    queryParams.push(statusFilter);
+  }
+
+  // Valid sort columns mapping
+  const sortColumns: Record<string, string> = {
+    title: "title",
+    slug: "slug",
+    status: "status",
+    created_at: "created_at",
+    updated_at: "updated_at",
+  };
+
+  const validSortBy = sortColumns[sortBy] || "created_at";
+  const validSortOrder = sortOrder === "asc" ? "ASC" : "DESC";
+
+  // Get total count
+  const countQuery = `SELECT COUNT(*) as total FROM pages ${whereClause}`;
+  const [countRows] = await pool.query(countQuery, queryParams);
+  totalItems = (countRows as any)[0].total;
+  totalPages = Math.ceil(totalItems / itemsPerPage);
+
+  // Get pages with pagination
+  const pagesQuery = `
+    SELECT * FROM pages 
+    ${whereClause}
+    ORDER BY ${validSortBy} ${validSortOrder}
+    LIMIT ? OFFSET ?
+  `;
+
+  const [rows] = await pool.query(pagesQuery, [
+    ...queryParams,
+    itemsPerPage,
+    offset,
+  ]);
+  pages = rows;
+}
+
+// Helper function to build URL with params
+function buildUrl(params: Record<string, string>) {
+  const newUrl = new URL(url.toString());
+  Object.entries(params).forEach(([key, value]) => {
+    if (value) {
+      newUrl.searchParams.set(key, value);
+    } else {
+      newUrl.searchParams.delete(key);
+    }
+  });
+  return newUrl.pathname + newUrl.search;
+}
+
+// Helper function to get sort icon
+function getSortState(column: string) {
+  if (sortBy !== column) return "none";
+  return sortOrder;
+}
+
+// Pagination Logic
+const paginationItems = [];
+if (totalPages >= 1) {
+  for (let i = 1; i <= totalPages; i++) {
+    if (
+      i === 1 ||
+      i === totalPages ||
+      (i >= currentPage - 1 && i <= currentPage + 1)
+    ) {
+      paginationItems.push({ type: "page", page: i });
+    } else if (
+      (i === currentPage - 2 && currentPage > 3) ||
+      (i === currentPage + 2 && currentPage < totalPages - 2)
+    ) {
+      paginationItems.push({ type: "ellipsis" });
+    }
+  }
+}
+---
+
+<AdminLayout title="Pages Management">
+  <div class="flex justify-between items-center mb-6">
+    <div class="flex items-center gap-4">
+      <h1 class="text-3xl font-bold">Pages Management</h1>
+      <button
+        id="delete-selected-btn"
+        class="hidden px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 transition-colors"
+      >
+        Delete Selected (<span id="selected-count">0</span>)
+      </button>
+    </div>
+    <a href="/admin/pages/create">
+      <Button>
+        <svg
+          class="w-4 h-4 mr-2"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M12 4v16m8-8H4"></path>
+        </svg>
+        Add Page
+      </Button>
+    </a>
+  </div>
+
+  <!-- Search and Filter Section -->
+  <Card class="mb-6">
+    <CardContent class="p-4">
+      <form id="filter-form" class="flex flex-col md:flex-row gap-4">
+        <!-- Search Input -->
+        <div class="flex-1 relative">
+          <Search
+            class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"
+            size={20}
+          />
+          <input
+            type="text"
+            name="search"
+            id="search-input"
+            value={searchQuery}
+            placeholder="Search pages by title or slug..."
+            class="w-full pl-10 pr-4 py-2 bg-background text-foreground border border-input rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
+          />
+        </div>
+
+        <!-- Status Filter -->
+        <div class="relative">
+          <Filter
+            class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"
+            size={20}
+          />
+          <select
+            name="status"
+            id="status-filter"
+            class="pl-10 pr-10 py-2 bg-background text-foreground border border-input rounded-md focus:ring-2 focus:ring-primary focus:border-transparent appearance-none min-w-[150px]"
+          >
+            <option value="" class="bg-background text-foreground"
+              >All Status</option
+            >
+            <option
+              value="draft"
+              selected={statusFilter === "draft"}
+              class="bg-background text-foreground">Draft</option
+            >
+            <option
+              value="published"
+              selected={statusFilter === "published"}
+              class="bg-background text-foreground">Published</option
+            >
+          </select>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex gap-2">
+          <button
+            type="submit"
+            class="px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors"
+          >
+            Apply Filters
+          </button>
+          <a
+            href="/admin/pages"
+            class="px-4 py-2 border border-input rounded-md hover:bg-accent hover:text-accent-foreground transition-colors"
+          >
+            Clear
+          </a>
+        </div>
+      </form>
+
+      <!-- Active Filters Display -->
+      {
+        (searchQuery || statusFilter) && (
+          <div class="mt-4 flex items-center gap-2 text-sm text-gray-600">
+            <span class="font-medium">Active Filters:</span>
+            {searchQuery && (
+              <span class="px-2 py-1 bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200 rounded">
+                Search: "{searchQuery}"
+              </span>
+            )}
+            {statusFilter && (
+              <span class="px-2 py-1 bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 rounded capitalize">
+                Status: {statusFilter}
+              </span>
+            )}
+            <span class="text-gray-500">({totalItems} results)</span>
+          </div>
+        )
+      }
+    </CardContent>
+  </Card>
+
+  <Card>
+    <CardContent class="p-0">
+      <div class="relative w-full overflow-auto">
+        <table class="w-full caption-bottom text-sm">
+          <thead class="[&_tr]:border-b">
+            <tr
+              class="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted"
+            >
+              <th
+                class="h-12 px-4 text-left align-middle font-medium text-muted-foreground"
+              >
+                <input
+                  type="checkbox"
+                  id="select-all-checkbox"
+                  class="w-4 h-4 rounded border-input text-primary focus:ring-primary cursor-pointer bg-background"
+                />
+              </th>
+              <th
+                class="h-12 px-4 text-left align-middle font-medium text-muted-foreground"
+              >
+                <a
+                  href={buildUrl({
+                    sort: "title",
+                    order: getSortState("title") === "asc" ? "desc" : "asc",
+                    search: searchQuery,
+                    status: statusFilter,
+                    page: "1",
+                  })}
+                  class="flex items-center gap-2 hover:text-primary cursor-pointer"
+                >
+                  Title
+                  {
+                    getSortState("title") === "asc" ? (
+                      <ArrowUp size={16} class="text-primary" />
+                    ) : getSortState("title") === "desc" ? (
+                      <ArrowDown size={16} class="text-primary" />
+                    ) : (
+                      <ArrowUpDown size={16} class="text-gray-400" />
+                    )
+                  }
+                </a>
+              </th>
+              <th
+                class="h-12 px-4 text-left align-middle font-medium text-muted-foreground"
+              >
+                <a
+                  href={buildUrl({
+                    sort: "slug",
+                    order: getSortState("slug") === "asc" ? "desc" : "asc",
+                    search: searchQuery,
+                    status: statusFilter,
+                    page: "1",
+                  })}
+                  class="flex items-center gap-2 hover:text-primary cursor-pointer"
+                >
+                  Slug
+                  {
+                    getSortState("slug") === "asc" ? (
+                      <ArrowUp size={16} class="text-primary" />
+                    ) : getSortState("slug") === "desc" ? (
+                      <ArrowDown size={16} class="text-primary" />
+                    ) : (
+                      <ArrowUpDown size={16} class="text-gray-400" />
+                    )
+                  }
+                </a>
+              </th>
+              <th
+                class="h-12 px-4 text-left align-middle font-medium text-muted-foreground"
+              >
+                <a
+                  href={buildUrl({
+                    sort: "status",
+                    order: getSortState("status") === "asc" ? "desc" : "asc",
+                    search: searchQuery,
+                    status: statusFilter,
+                    page: "1",
+                  })}
+                  class="flex items-center gap-2 hover:text-primary cursor-pointer"
+                >
+                  Status
+                  {
+                    getSortState("status") === "asc" ? (
+                      <ArrowUp size={16} class="text-primary" />
+                    ) : getSortState("status") === "desc" ? (
+                      <ArrowDown size={16} class="text-primary" />
+                    ) : (
+                      <ArrowUpDown size={16} class="text-gray-400" />
+                    )
+                  }
+                </a>
+              </th>
+              <th
+                class="h-12 px-4 text-left align-middle font-medium text-muted-foreground"
+              >
+                <a
+                  href={buildUrl({
+                    sort: "updated_at",
+                    order:
+                      getSortState("updated_at") === "asc" ? "desc" : "asc",
+                    search: searchQuery,
+                    status: statusFilter,
+                    page: "1",
+                  })}
+                  class="flex items-center gap-2 hover:text-primary cursor-pointer"
+                >
+                  Updated
+                  {
+                    getSortState("updated_at") === "asc" ? (
+                      <ArrowUp size={16} class="text-primary" />
+                    ) : getSortState("updated_at") === "desc" ? (
+                      <ArrowDown size={16} class="text-primary" />
+                    ) : (
+                      <ArrowUpDown size={16} class="text-gray-400" />
+                    )
+                  }
+                </a>
+              </th>
+              <th
+                class="h-12 px-4 text-right align-middle font-medium text-muted-foreground"
+                >Actions</th
+              >
+            </tr>
+          </thead>
+          <tbody class="[&_tr:last-child]:border-0">
+            {
+              pages.map((page) => (
+                <tr class="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted">
+                  <td class="p-4 align-middle">
+                    <input
+                      type="checkbox"
+                      class="page-checkbox w-4 h-4 rounded border-input text-primary focus:ring-primary cursor-pointer bg-background"
+                      data-id={page.id}
+                    />
+                  </td>
+                  <td class="p-4 align-middle font-medium">
+                    <div class="flex items-center gap-3">
+                      {page.thumbnail && (
+                        <img
+                          src={page.thumbnail}
+                          alt={page.thumbnail_alt || page.title}
+                          class="w-10 h-10 rounded object-cover border"
+                        />
+                      )}
+                      <span>{page.title}</span>
+                    </div>
+                  </td>
+                  <td class="p-4 align-middle text-muted-foreground">
+                    /{page.slug}
+                  </td>
+                  <td class="p-4 align-middle">
+                    <span
+                      class={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${
+                        page.status === "published"
+                          ? "bg-green-100 text-green-700 border border-green-200"
+                          : "bg-gray-100 text-gray-700 border border-gray-200"
+                      }`}
+                    >
+                      {page.status}
+                    </span>
+                  </td>
+                  <td class="p-4 align-middle text-muted-foreground">
+                    {new Date(page.updated_at).toLocaleDateString("id-ID", {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    })}
+                  </td>
+                  <td class="p-4 flex items-center justify-end align-middle text-right space-x-2">
+                    <a
+                      href={`/${page.slug}`}
+                      target="_blank"
+                      class="text-blue-500 hover:underline"
+                      title="View Page"
+                    >
+                      <Eye size={16} />
+                    </a>
+                    <a
+                      href={`/admin/pages/edit/${page.id}`}
+                      class="text-primary hover:underline"
+                      title="Edit Page"
+                    >
+                      <SquarePen class="text-orange-500" size={16} />
+                    </a>
+                    <button
+                      class="text-destructive hover:underline delete-btn"
+                      data-id={page.id}
+                      title="Delete Page"
+                    >
+                      <Trash2 class="text-red-500" size={16} />
+                    </button>
+                  </td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+    </CardContent>
+  </Card>
+
+  <!-- Pagination -->
+  <div
+    class="mt-6 flex flex-col sm:flex-row items-center justify-between gap-4"
+  >
+    <!-- Results Info -->
+    <div class="text-sm text-gray-600">
+      Showing {offset + 1} to {Math.min(offset + itemsPerPage, totalItems)} of
+      {totalItems} pages
+    </div>
+
+    <!-- Pagination Controls -->
+    <div class="flex items-center gap-2">
+      <!-- Previous Button -->
+      <a
+        href={currentPage > 1
+          ? buildUrl({
+              search: searchQuery,
+              status: statusFilter,
+              sort: sortBy,
+              order: sortOrder,
+              page: (currentPage - 1).toString(),
+            })
+          : "#"}
+        class={`px-3 py-2 rounded-md border ${
+          currentPage > 1
+            ? "bg-background hover:bg-accent hover:text-accent-foreground text-foreground border-input"
+            : "bg-muted text-muted-foreground border-input cursor-not-allowed pointer-events-none opacity-50 dark:bg-gray-800 dark:border-gray-700"
+        }`}
+        aria-disabled={currentPage <= 1}
+      >
+        Previous
+      </a>
+
+      <!-- Page Numbers -->
+      {
+        paginationItems.map((item) => {
+          if (item.type === "ellipsis") {
+            return <span class="px-2 text-gray-400">...</span>;
+          }
+
+          return (
+            <a
+              href={buildUrl({
+                search: searchQuery,
+                status: statusFilter,
+                sort: sortBy,
+                order: sortOrder,
+                page: item.page.toString(),
+              })}
+              class={`px-4 py-2 rounded-md border ${
+                currentPage === item.page
+                  ? "bg-primary text-primary-foreground border-primary"
+                  : "bg-background hover:bg-accent hover:text-accent-foreground text-foreground border-input"
+              }`}
+            >
+              {item.page}
+            </a>
+          );
+        })
+      }
+
+      <!-- Next Button -->
+      <a
+        href={currentPage < totalPages
+          ? buildUrl({
+              search: searchQuery,
+              status: statusFilter,
+              sort: sortBy,
+              order: sortOrder,
+              page: (currentPage + 1).toString(),
+            })
+          : "#"}
+        class={`px-3 py-2 rounded-md border ${
+          currentPage < totalPages
+            ? "bg-background hover:bg-accent hover:text-accent-foreground text-foreground border-input"
+            : "bg-muted text-muted-foreground border-input cursor-not-allowed pointer-events-none opacity-50 dark:bg-gray-800 dark:border-gray-700"
+        }`}
+        aria-disabled={currentPage >= totalPages}
+      >
+        Next
+      </a>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script is:inline src="/scripts/utils.js"></script>
+  <script>
+    // Individual delete functionality
+    document.querySelectorAll(".delete-btn").forEach((btn) => {
+      btn.addEventListener("click", async (e) => {
+        const result = await Swal.fire({
+          title: "Are you sure?",
+          text: "You won't be able to revert this!",
+          icon: "warning",
+          showCancelButton: true,
+          confirmButtonColor: "#3085d6",
+          cancelButtonColor: "#d33",
+          confirmButtonText: "Yes, delete it!",
+        });
+
+        if (result.isConfirmed) {
+          const id = e.target.closest(".delete-btn").dataset.id;
+          try {
+            const res = await fetch(`/api/pages?id=${id}`, {
+              method: "DELETE",
+            });
+            if (res.ok) {
+              window.showToast("success", "Page deleted");
+              setTimeout(() => window.location.reload(), 1000);
+            }
+          } catch (err) {
+            console.error(err);
+            window.showToast("error", "Error deleting page");
+          }
+        }
+      });
+    });
+
+    // Bulk delete functionality
+    const selectAllCheckbox = document.getElementById("select-all-checkbox");
+    const pageCheckboxes = document.querySelectorAll(".page-checkbox");
+    const deleteSelectedBtn = document.getElementById("delete-selected-btn");
+    const selectedCountSpan = document.getElementById("selected-count");
+
+    // Update selected count and button visibility
+    function updateSelectedCount() {
+      const checkedBoxes = document.querySelectorAll(".page-checkbox:checked");
+      const count = checkedBoxes.length;
+      selectedCountSpan.textContent = count;
+
+      if (count > 0) {
+        deleteSelectedBtn.classList.remove("hidden");
+      } else {
+        deleteSelectedBtn.classList.add("hidden");
+      }
+    }
+
+    // Select all checkbox handler
+    if (selectAllCheckbox) {
+      selectAllCheckbox.addEventListener("change", (e) => {
+        pageCheckboxes.forEach((checkbox) => {
+          checkbox.checked = e.target.checked;
+        });
+        updateSelectedCount();
+      });
+    }
+
+    // Individual checkbox handler
+    pageCheckboxes.forEach((checkbox) => {
+      checkbox.addEventListener("change", () => {
+        // Update select all checkbox state
+        const allChecked = Array.from(pageCheckboxes).every((cb) => cb.checked);
+        const someChecked = Array.from(pageCheckboxes).some((cb) => cb.checked);
+
+        if (selectAllCheckbox) {
+          selectAllCheckbox.checked = allChecked;
+          selectAllCheckbox.indeterminate = someChecked && !allChecked;
+        }
+
+        updateSelectedCount();
+      });
+    });
+
+    // Delete selected pages
+    if (deleteSelectedBtn) {
+      deleteSelectedBtn.addEventListener("click", async () => {
+        const checkedBoxes = document.querySelectorAll(
+          ".page-checkbox:checked"
+        );
+        const ids = Array.from(checkedBoxes).map((cb) => cb.dataset.id);
+
+        if (ids.length === 0) {
+          window.showToast("warning", "No pages selected");
+          return;
+        }
+
+        const result = await Swal.fire({
+          title: "Delete Multiple Pages?",
+          html: `You are about to delete <strong>${ids.length}</strong> page(s).<br/>This action cannot be undone!`,
+          icon: "warning",
+          showCancelButton: true,
+          confirmButtonColor: "#dc2626",
+          cancelButtonColor: "#6b7280",
+          confirmButtonText: `Yes, delete ${ids.length} page(s)!`,
+          cancelButtonText: "Cancel",
+        });
+
+        if (result.isConfirmed) {
+          try {
+            // We need to implement bulk delete API or loop through deletes
+            // For now, let's loop through deletes as we don't have a bulk delete endpoint for pages yet
+            // Or we can create one. Let's try to use a loop for simplicity first, or create a new endpoint.
+            // Given the user wants it to be like articles, articles has /api/articles/bulk-delete.
+            // I should probably create that endpoint or just loop here.
+            // Looping is easier for now without creating a new file.
+
+            let successCount = 0;
+            for (const id of ids) {
+              const res = await fetch(`/api/pages?id=${id}`, {
+                method: "DELETE",
+              });
+              if (res.ok) successCount++;
+            }
+
+            if (successCount > 0) {
+              window.showToast(
+                "success",
+                `Successfully deleted ${successCount} page(s)`
+              );
+              setTimeout(() => window.location.reload(), 1000);
+            } else {
+              window.showToast("error", "Error deleting pages");
+            }
+          } catch (err) {
+            console.error(err);
+            window.showToast("error", "Error deleting pages");
+          }
+        }
+      });
+    }
+  </script>
+</AdminLayout>

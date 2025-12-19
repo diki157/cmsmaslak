@@ -1,0 +1,94 @@
+---
+import { getDB } from "@/lib/db";
+
+const pool = await getDB();
+let message = "";
+let success = false;
+
+if (pool) {
+  try {
+    // Alter settings table to use LONGTEXT for value column
+    await pool.query(`
+      ALTER TABLE settings 
+      MODIFY COLUMN value LONGTEXT
+    `);
+
+    message = "Successfully updated settings.value column to LONGTEXT!\n";
+    message += "Now you can upload larger images (up to ~4GB base64).";
+    success = true;
+  } catch (error: any) {
+    message = `Error: ${error.message}`;
+    success = false;
+  }
+}
+---
+
+<!doctype html>
+<html>
+  <head>
+    <title>Update Settings Schema</title>
+    <style>
+      body {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        max-width: 800px;
+        margin: 50px auto;
+        padding: 20px;
+      }
+      .message {
+        padding: 20px;
+        border-radius: 8px;
+        white-space: pre-wrap;
+      }
+      .success {
+        background: #d4edda;
+        color: #155724;
+        border: 1px solid #c3e6cb;
+      }
+      .error {
+        background: #f8d7da;
+        color: #721c24;
+        border: 1px solid #f5c6cb;
+      }
+      a {
+        display: inline-block;
+        margin-top: 20px;
+        padding: 10px 20px;
+        background: #007bff;
+        color: white;
+        text-decoration: none;
+        border-radius: 5px;
+      }
+      .info {
+        background: #d1ecf1;
+        color: #0c5460;
+        border: 1px solid #bee5eb;
+        padding: 15px;
+        border-radius: 5px;
+        margin-bottom: 20px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Update Settings Schema</h1>
+
+    <div class="info">
+      <strong>What this does:</strong><br />
+      Changes the 'value' column in 'settings' table from TEXT to LONGTEXT.<br
+      />
+      This allows storing large base64 images (up to ~4GB).
+    </div>
+
+    <div class={success ? "message success" : "message error"}>
+      {message}
+    </div>
+
+    <a href="/admin/settings">Go to Settings</a>
+    <a
+      href="/admin/debug-settings"
+      style="margin-left: 10px; background: #6c757d;">Debug Settings</a
+    >
+  </body>
+</html>

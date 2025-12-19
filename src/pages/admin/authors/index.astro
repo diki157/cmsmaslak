@@ -1,0 +1,508 @@
+---
+import AdminLayout from "@/layouts/AdminLayout.astro";
+import Card from "@/components/ui/Card.astro";
+import CardContent from "@/components/ui/CardContent.astro";
+import Button from "@/components/ui/Button.astro";
+import {
+  SquarePen,
+  Trash2,
+  Search,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
+} from "@lucide/astro";
+import { getDB } from "@/lib/db";
+
+// Get query parameters
+const url = new URL(Astro.request.url);
+const currentPage = parseInt(url.searchParams.get("page") || "1");
+const searchQuery = url.searchParams.get("search") || "";
+const sortBy = url.searchParams.get("sort") || "name";
+const sortOrder = url.searchParams.get("order") || "asc";
+
+const itemsPerPage = 10;
+const offset = (currentPage - 1) * itemsPerPage;
+
+const pool = await getDB();
+let authors = [];
+let totalAuthors = 0;
+let totalPages = 0;
+
+if (pool) {
+  try {
+    // Build WHERE clause
+    let whereClause = "WHERE 1=1";
+    const queryParams = [];
+
+    if (searchQuery) {
+      whereClause += " AND (name LIKE ? OR email LIKE ? OR bio LIKE ?)";
+      const searchPattern = `%${searchQuery}%`;
+      queryParams.push(searchPattern, searchPattern, searchPattern);
+    }
+
+    // Valid sort columns mapping
+    const sortColumns = {
+      name: "name",
+      email: "email",
+      bio: "bio",
+    };
+
+    const validSortBy = sortColumns[sortBy] || "name";
+    const validSortOrder = sortOrder === "asc" ? "ASC" : "DESC";
+
+    // Get total count
+    const countQuery = `SELECT COUNT(*) as total FROM authors ${whereClause}`;
+    const [countRows] = await pool.query(countQuery, queryParams);
+    totalAuthors = countRows[0].total;
+    totalPages = Math.ceil(totalAuthors / itemsPerPage);
+
+    // Get authors with pagination
+    const authorsQuery = `
+      SELECT * FROM authors
+      ${whereClause}
+      ORDER BY ${validSortBy} ${validSortOrder}
+      LIMIT ? OFFSET ?
+    `;
+
+    const [rows] = await pool.query(authorsQuery, [
+      ...queryParams,
+      itemsPerPage,
+      offset,
+    ]);
+    authors = rows;
+  } catch (e) {
+    console.error("Authors fetch error:", e);
+  }
+}
+
+// Helper function to build URL with params
+function buildUrl(params) {
+  const newUrl = new URL(url.toString());
+  Object.entries(params).forEach(([key, value]) => {
+    if (value) {
+      newUrl.searchParams.set(key, value);
+    } else {
+      newUrl.searchParams.delete(key);
+    }
+  });
+  return newUrl.pathname + newUrl.search;
+}
+
+// Helper function to get sort icon
+function getSortState(column) {
+  if (sortBy !== column) return "none";
+  return sortOrder;
+}
+
+// Pagination Logic
+const paginationItems = [];
+if (totalPages >= 1) {
+  for (let i = 1; i <= totalPages; i++) {
+    if (
+      i === 1 ||
+      i === totalPages ||
+      (i >= currentPage - 1 && i <= currentPage + 1)
+    ) {
+      paginationItems.push({ type: "page", page: i });
+    } else if (
+      (i === currentPage - 2 && currentPage > 3) ||
+      (i === currentPage + 2 && currentPage < totalPages - 2)
+    ) {
+      paginationItems.push({ type: "ellipsis" });
+    }
+  }
+}
+---
+
+<AdminLayout title="Manage Authors">
+  <div class="flex justify-between items-center mb-6">
+    <div class="flex items-center gap-4">
+      <div>
+        <h1 class="text-3xl font-bold">Authors</h1>
+        <p class="text-muted-foreground">Manage Writers/Authors</p>
+      </div>
+      <button
+        id="delete-selected-btn"
+        class="hidden px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 transition-colors"
+      >
+        Delete Selected (<span id="selected-count">0</span>)
+      </button>
+    </div>
+    <a href="/admin/authors/create">
+      <Button>+ Add New Author</Button>
+    </a>
+  </div>
+
+  <!-- Search Section -->
+  <Card class="mb-6">
+    <CardContent class="p-4">
+      <form id="filter-form" class="flex flex-col md:flex-row gap-4">
+        <!-- Search Input -->
+        <div class="flex-1 relative">
+          <Search
+            class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"
+            size={20}
+          />
+          <input
+            type="text"
+            name="search"
+            id="search-input"
+            value={searchQuery}
+            placeholder="Search authors by name, email, or bio..."
+            class="w-full pl-10 pr-4 py-2 bg-background text-foreground border border-input rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
+          />
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex gap-2">
+          <button
+            type="submit"
+            class="px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors"
+          >
+            Apply
+          </button>
+          <a
+            href="/admin/authors"
+            class="px-4 py-2 border border-input rounded-md hover:bg-accent hover:text-accent-foreground transition-colors"
+          >
+            Clear
+          </a>
+        </div>
+      </form>
+
+      <!-- Active Filters Display -->
+      {
+        searchQuery && (
+          <div class="mt-4 flex items-center gap-2 text-sm text-gray-600">
+            <span class="font-medium">Active Filters:</span>
+            <span class="px-2 py-1 bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200 rounded">
+              Search: "{searchQuery}"
+            </span>
+            <span class="text-gray-500">({totalAuthors} results)</span>
+          </div>
+        )
+      }
+    </CardContent>
+  </Card>
+
+  <Card>
+    <CardContent class="p-0">
+      <div class="overflow-x-auto">
+        <table class="w-full caption-bottom text-sm">
+          <thead class="[&_tr]:border-b">
+            <tr
+              class="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted"
+            >
+              <th
+                class="h-12 px-4 text-left align-middle font-medium text-muted-foreground w-[50px]"
+              >
+                <input
+                  type="checkbox"
+                  id="select-all-checkbox"
+                  class="w-4 h-4 rounded border-input text-primary focus:ring-primary cursor-pointer bg-background"
+                />
+              </th>
+              <th
+                class="h-12 px-4 text-left align-middle font-medium text-muted-foreground"
+                >Photo</th
+              >
+              <th
+                class="h-12 px-4 text-left align-middle font-medium text-muted-foreground"
+              >
+                <a
+                  href={buildUrl({
+                    sort: "name",
+                    order: getSortState("name") === "asc" ? "desc" : "asc",
+                    search: searchQuery,
+                    page: "1",
+                  })}
+                  class="flex items-center gap-2 hover:text-primary cursor-pointer"
+                >
+                  Name
+                  {
+                    getSortState("name") === "asc" ? (
+                      <ArrowUp size={16} class="text-primary" />
+                    ) : getSortState("name") === "desc" ? (
+                      <ArrowDown size={16} class="text-primary" />
+                    ) : (
+                      <ArrowUpDown size={16} class="text-gray-400" />
+                    )
+                  }
+                </a>
+              </th>
+              <th
+                class="h-12 px-4 text-left align-middle font-medium text-muted-foreground"
+              >
+                <a
+                  href={buildUrl({
+                    sort: "email",
+                    order: getSortState("email") === "asc" ? "desc" : "asc",
+                    search: searchQuery,
+                    page: "1",
+                  })}
+                  class="flex items-center gap-2 hover:text-primary cursor-pointer"
+                >
+                  Email
+                  {
+                    getSortState("email") === "asc" ? (
+                      <ArrowUp size={16} class="text-primary" />
+                    ) : getSortState("email") === "desc" ? (
+                      <ArrowDown size={16} class="text-primary" />
+                    ) : (
+                      <ArrowUpDown size={16} class="text-gray-400" />
+                    )
+                  }
+                </a>
+              </th>
+              <th
+                class="h-12 px-4 text-left align-middle font-medium text-muted-foreground"
+                >Bio</th
+              >
+              <th
+                class="h-12 px-4 text-right align-middle font-medium text-muted-foreground"
+                >Actions</th
+              >
+            </tr>
+          </thead>
+          <tbody class="[&_tr:last-child]:border-0">
+            {
+              authors.map((author) => (
+                <tr class="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted">
+                  <td class="p-4 align-middle">
+                    <input
+                      type="checkbox"
+                      class="author-checkbox w-4 h-4 rounded border-input text-primary focus:ring-primary cursor-pointer bg-background"
+                      data-id={author.id}
+                    />
+                  </td>
+                  <td class="p-4 align-middle">
+                    {author.photo ? (
+                      <img
+                        src={author.photo}
+                        alt={author.name}
+                        class="w-10 h-10 rounded-full object-cover"
+                      />
+                    ) : (
+                      <div class="w-10 h-10 rounded-full bg-muted flex items-center justify-center text-muted-foreground font-bold">
+                        {author.name.charAt(0).toUpperCase()}
+                      </div>
+                    )}
+                  </td>
+                  <td class="p-4 align-middle font-semibold">{author.name}</td>
+                  <td class="p-4 align-middle text-muted-foreground text-sm">
+                    {author.email || "-"}
+                  </td>
+                  <td class="p-4 align-middle text-muted-foreground text-sm max-w-xs truncate">
+                    {author.bio || "-"}
+                  </td>
+                  <td class="p-4 align-middle text-right">
+                    <div class="flex justify-end gap-2">
+                      <a href={`/admin/authors/edit/${author.id}`}>
+                        <Button variant="outline" size="icon" class="h-8 w-8">
+                          <SquarePen class="h-4 w-4 text-orange-500" />
+                        </Button>
+                      </a>
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        class="text-destructive hover:bg-destructive/10 delete-btn h-8 w-8"
+                        data-id={author.id}
+                        data-name={author.name}
+                      >
+                        <Trash2 class="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </td>
+                </tr>
+              ))
+            }
+            {
+              authors.length === 0 && (
+                <tr>
+                  <td colspan="6" class="p-8 text-center text-muted-foreground">
+                    No authors found matching your query
+                  </td>
+                </tr>
+              )
+            }
+          </tbody>
+        </table>
+      </div>
+    </CardContent>
+  </Card>
+
+  <!-- Pagination -->
+  <div
+    class="mt-6 flex flex-col sm:flex-row items-center justify-between gap-4"
+  >
+    <div class="text-sm text-gray-600">
+      Showing {offset + 1} to {Math.min(offset + itemsPerPage, totalAuthors)} of {
+        totalAuthors
+      } authors
+    </div>
+
+    <div class="flex items-center gap-2">
+      <a
+        href={currentPage > 1
+          ? buildUrl({
+              search: searchQuery,
+              sort: sortBy,
+              order: sortOrder,
+              page: (currentPage - 1).toString(),
+            })
+          : "#"}
+        class={`px-3 py-2 rounded-md border ${
+          currentPage > 1
+            ? "bg-background hover:bg-accent hover:text-accent-foreground text-foreground border-input"
+            : "bg-muted text-muted-foreground border-input cursor-not-allowed pointer-events-none opacity-50"
+        }`}
+        aria-disabled={currentPage <= 1}
+      >
+        Previous
+      </a>
+
+      {
+        paginationItems.map((item) => {
+          if (item.type === "ellipsis") {
+            return <span class="px-2 text-gray-400">...</span>;
+          }
+
+          return (
+            <a
+              href={buildUrl({
+                search: searchQuery,
+                sort: sortBy,
+                order: sortOrder,
+                page: item.page.toString(),
+              })}
+              class={`px-4 py-2 rounded-md border ${
+                currentPage === item.page
+                  ? "bg-primary text-primary-foreground border-primary"
+                  : "bg-background hover:bg-accent hover:text-accent-foreground text-foreground border-input"
+              }`}
+            >
+              {item.page}
+            </a>
+          );
+        })
+      }
+
+      <a
+        href={currentPage < totalPages
+          ? buildUrl({
+              search: searchQuery,
+              sort: sortBy,
+              order: sortOrder,
+              page: (currentPage + 1).toString(),
+            })
+          : "#"}
+        class={`px-3 py-2 rounded-md border ${
+          currentPage < totalPages
+            ? "bg-background hover:bg-accent hover:text-accent-foreground text-foreground border-input"
+            : "bg-muted text-muted-foreground border-input cursor-not-allowed pointer-events-none opacity-50"
+        }`}
+        aria-disabled={currentPage >= totalPages}
+      >
+        Next
+      </a>
+    </div>
+  </div>
+
+  <script>
+    // Delete buttons (delegated)
+    document.addEventListener("click", async (e) => {
+      // @ts-ignore
+      const target = e.target.closest(".delete-btn");
+      if (target) {
+        const id = target.dataset.id;
+        const name = target.dataset.name;
+
+        const confirmed = await window.showConfirm(
+          "Delete Author?",
+          `Are you sure you want to delete "${name}"?`,
+          "warning"
+        );
+
+        if (confirmed) {
+          try {
+            const res = await fetch(`/api/authors?id=${id}`, {
+              method: "DELETE",
+            });
+
+            if (!res.ok) throw new Error("Failed to delete author");
+
+            window.showToast("success", "Author deleted successfully");
+            setTimeout(() => location.reload(), 1000);
+          } catch (error) {
+            window.showToast("error", error.message);
+          }
+        }
+      }
+    });
+
+    // Bulk Actions
+    const selectAllCheckbox = document.getElementById("select-all-checkbox");
+    const authorCheckboxes = document.getElementsByClassName("author-checkbox");
+    const deleteSelectedBtn = document.getElementById("delete-selected-btn");
+    const selectedCountSpan = document.getElementById("selected-count");
+
+    function updateSelectedCount() {
+      const checked = document.querySelectorAll(".author-checkbox:checked");
+      // @ts-ignore
+      selectedCountSpan.textContent = checked.length;
+      if (checked.length > 0) {
+        deleteSelectedBtn.classList.remove("hidden");
+      } else {
+        deleteSelectedBtn.classList.add("hidden");
+      }
+    }
+
+    if (selectAllCheckbox) {
+      selectAllCheckbox.addEventListener("change", (e) => {
+        Array.from(authorCheckboxes).forEach((cb) => {
+          // @ts-ignore
+          cb.checked = e.target.checked;
+        });
+        updateSelectedCount();
+      });
+    }
+
+    Array.from(authorCheckboxes).forEach((cb) => {
+      cb.addEventListener("change", updateSelectedCount);
+    });
+
+    deleteSelectedBtn?.addEventListener("click", async () => {
+      const checked = document.querySelectorAll(".author-checkbox:checked");
+      // @ts-ignore
+      const ids = Array.from(checked).map((cb) => cb.dataset.id);
+
+      if (ids.length === 0) return;
+
+      const confirmed = await window.showConfirm(
+        "Bulk Delete",
+        `Delete ${ids.length} selected authors?`,
+        "warning"
+      );
+      if (confirmed) {
+        let errors = 0;
+        for (const id of ids) {
+          try {
+            const res = await fetch(`/api/authors?id=${id}`, {
+              method: "DELETE",
+            });
+            if (!res.ok) errors++;
+          } catch (e) {
+            errors++;
+          }
+        }
+
+        if (errors > 0) {
+          window.showToast("warning", `Completed with ${errors} errors.`);
+        } else {
+          window.showToast("success", "Authors deleted successfully");
+        }
+        setTimeout(() => location.reload(), 1000);
+      }
+    });
+  </script>
+</AdminLayout>

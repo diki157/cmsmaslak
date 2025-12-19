@@ -1,0 +1,110 @@
+---
+import AdminLayout from "@/layouts/AdminLayout.astro";
+import Card from "@/components/ui/Card.astro";
+import CardContent from "@/components/ui/CardContent.astro";
+import Button from "@/components/ui/Button.astro";
+import { getDB } from "@/lib/db";
+import { calculateSEOScore } from "@/lib/seo-helper";
+import type { Article } from "@/lib/types";
+
+let message = "";
+let error = "";
+let updated = 0;
+
+const pool = await getDB();
+
+if (Astro.request.method === "POST") {
+  try {
+    if (pool) {
+      // Get all articles
+      const [articles] = await pool.query("SELECT * FROM articles");
+
+      // Calculate and update SEO score for each article
+      for (const article of articles as Article[]) {
+        const seoScore = calculateSEOScore(article);
+        await pool.query("UPDATE articles SET seo_score = ? WHERE id = ?", [
+          seoScore,
+          article.id,
+        ]);
+        updated++;
+      }
+
+      message = `Successfully recalculated SEO scores for ${updated} articles!`;
+    }
+  } catch (e) {
+    error = e.message;
+    console.error("Error recalculating SEO scores:", e);
+  }
+}
+---
+
+<AdminLayout title="Recalculate SEO Scores">
+  <div class="max-w-2xl mx-auto space-y-6">
+    <div>
+      <h1 class="text-3xl font-bold mb-2">Recalculate SEO Scores</h1>
+      <p class="text-muted-foreground">
+        This will recalculate the SEO score for all existing articles in the
+        database.
+      </p>
+    </div>
+
+    {
+      message && (
+        <div class="p-4 bg-green-100 text-green-800 rounded-lg border border-green-200">
+          {message}
+        </div>
+      )
+    }
+
+    {
+      error && (
+        <div class="p-4 bg-red-100 text-red-800 rounded-lg border border-red-200">
+          Error: {error}
+        </div>
+      )
+    }
+
+    <Card>
+      <CardContent class="p-6">
+        <form method="POST" class="space-y-4">
+          <div>
+            <h3 class="font-semibold mb-2">What will this do?</h3>
+            <ul
+              class="list-disc list-inside space-y-1 text-sm text-muted-foreground"
+            >
+              <li>Fetch all articles from the database</li>
+              <li>
+                Calculate SEO score for each article based on current content
+              </li>
+              <li>Update the seo_score field in the database</li>
+              <li>Ensure consistency between table view and article editor</li>
+            </ul>
+          </div>
+
+          <div class="pt-4 border-t">
+            <Button type="submit" class="w-full">
+              Recalculate All SEO Scores
+            </Button>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
+
+    <div class="text-center space-x-4">
+      <a
+        href="/admin/add-seo-field"
+        class="text-sm text-primary hover:underline"
+      >
+        Add SEO Field First
+      </a>
+      <span class="text-muted-foreground">|</span>
+      <a href="/admin/articles" class="text-sm text-primary hover:underline">
+        View Articles
+      </a>
+      <span class="text-muted-foreground">|</span>
+      <a href="/admin/dashboard" class="text-sm text-primary hover:underline">
+        Dashboard
+      </a>
+    </div>
+  </div>
+</AdminLayout>

@@ -1,0 +1,252 @@
+---
+import AdminLayout from "@/layouts/AdminLayout.astro";
+import Card from "@/components/ui/Card.astro";
+import CardHeader from "@/components/ui/CardHeader.astro";
+import CardTitle from "@/components/ui/CardTitle.astro";
+import CardContent from "@/components/ui/CardContent.astro";
+import Button from "@/components/ui/Button.astro";
+---
+
+<AdminLayout title="Update Database Schema">
+  <div class="max-w-4xl mx-auto space-y-6">
+    <div>
+      <h1 class="text-3xl font-bold">Database Schema Update Required</h1>
+      <p class="text-muted-foreground mt-2">
+        Add SEO fields to articles table for full functionality
+      </p>
+    </div>
+
+    <Card class="border-yellow-500 bg-yellow-50">
+      <CardContent class="pt-6">
+        <div class="flex gap-3">
+          <svg
+            class="w-6 h-6 text-yellow-600 flex-shrink-0"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+            ></path>
+          </svg>
+          <div>
+            <h3 class="font-semibold text-yellow-800">
+              Warning: Database needs to be updated
+            </h3>
+            <p class="text-sm text-yellow-700 mt-1">
+              The following columns are missing: <code
+                class="bg-yellow-100 px-1 rounded">keywords</code
+              >,
+              <code class="bg-yellow-100 px-1 rounded">meta_description</code>,
+              <code class="bg-yellow-100 px-1 rounded">content_plain</code>,
+              <code class="bg-yellow-100 px-1 rounded">published_by</code>
+            </p>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+
+    <Card>
+      <CardHeader>
+        <CardTitle>Option 1: Automatic Update (Recommended)</CardTitle>
+      </CardHeader>
+      <CardContent class="space-y-4">
+        <p class="text-sm text-muted-foreground">
+          Click the button below to automatically add the required columns to
+          your database:
+        </p>
+
+        <div class="space-y-2">
+          <h4 class="font-medium text-sm">Columns to be added:</h4>
+          <ul
+            class="list-disc list-inside text-sm text-muted-foreground space-y-1"
+          >
+            <li>
+              <code class="bg-muted px-1 rounded">keywords</code> - TEXT - For SEO
+              focus keywords
+            </li>
+            <li>
+              <code class="bg-muted px-1 rounded">meta_description</code> - TEXT
+              - For social media meta
+            </li>
+            <li>
+              <code class="bg-muted px-1 rounded">content_plain</code> - TEXT - Plain
+              text version of content
+            </li>
+            <li>
+              <code class="bg-muted px-1 rounded">published_by</code> - INT - User
+              who published the article
+            </li>
+          </ul>
+        </div>
+
+        <div class="pt-4 flex gap-3">
+          <Button id="update-btn">
+            <svg
+              class="w-4 h-4 mr-2"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+              ></path>
+            </svg>
+            Update Database Now
+          </Button>
+          <div id="status" class="flex items-center"></div>
+        </div>
+
+        <div id="result" class="mt-4"></div>
+      </CardContent>
+    </Card>
+
+    <Card>
+      <CardHeader>
+        <CardTitle>Option 2: Manual SQL Update</CardTitle>
+      </CardHeader>
+      <CardContent class="space-y-4">
+        <p class="text-sm text-muted-foreground">
+          If automatic update fails, copy and run these SQL commands manually in
+          your database:
+        </p>
+
+        <div class="bg-gray-900 text-gray-100 p-4 rounded-lg overflow-x-auto">
+          <pre
+            class="text-xs"><code>-- Add SEO columns to articles table
+ALTER TABLE articles 
+ADD COLUMN keywords TEXT AFTER content,
+ADD COLUMN meta_description TEXT AFTER keywords,
+ADD COLUMN content_plain TEXT AFTER meta_description,
+ADD COLUMN published_by INT AFTER author_id;
+
+-- Optional: Rename excerpt to description
+ALTER TABLE articles 
+CHANGE COLUMN excerpt description TEXT;</code></pre>
+        </div>
+
+        <button
+          onclick="navigator.clipboard.writeText(this.previousElementSibling.querySelector('code').textContent)"
+          class="text-sm text-primary hover:underline"
+        >
+          📋 Copy SQL to clipboard
+        </button>
+      </CardContent>
+    </Card>
+
+    <Card>
+      <CardHeader>
+        <CardTitle>After Update</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <p class="text-sm text-muted-foreground">
+          Once the schema is updated, all SEO features will work including:
+        </p>
+        <ul
+          class="list-disc list-inside text-sm text-muted-foreground mt-2 space-y-1"
+        >
+          <li>Focus keywords will be saved and loaded</li>
+          <li>Advanced meta description for social media</li>
+          <li>Plain text content for search engines</li>
+          <li>Publisher information tracking</li>
+          <li>SEO Analyzer will work with full accuracy</li>
+        </ul>
+      </CardContent>
+    </Card>
+  </div>
+
+  <script is:inline src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script is:inline src="/scripts/utils.js"></script>
+  <script>
+    document
+      .getElementById("update-btn")
+      ?.addEventListener("click", async () => {
+        const btn = document.getElementById(
+          "update-btn"
+        ) as HTMLButtonElement | null;
+        const status = document.getElementById("status");
+        const result = document.getElementById("result");
+
+        // Add null checks to prevent TypeScript errors
+        if (!btn || !status || !result) {
+          console.error("Required DOM elements not found");
+          return;
+        }
+
+        btn.disabled = true;
+        btn.textContent = "Updating...";
+        status.innerHTML =
+          '<span class="text-sm text-muted-foreground">Please wait...</span>';
+
+        try {
+          const res = await fetch("/api/update-schema", {
+            method: "POST",
+          });
+          const data = await res.json();
+
+          if (res.ok) {
+            btn.textContent = "Update Successful!";
+            btn.className =
+              "inline-flex items-center justify-center rounded-md text-sm font-medium bg-green-600 text-white px-4 py-2";
+            status.innerHTML = "";
+            result.innerHTML = `
+            <div class="border border-green-500 bg-green-50 p-4 rounded-lg">
+              <div class="flex gap-3">
+                <svg class="w-5 h-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+                <div>
+                  <h4 class="font-semibold text-green-800">Database Updated Successfully!</h4>
+                  <p class="text-sm text-green-700 mt-1">${data.message || "All SEO columns have been added."}</p>
+                  <p class="text-sm text-green-700 mt-2">You can now use all SEO features. Try creating or editing an article!</p>
+                </div>
+              </div>
+            </div>
+          `;
+
+            if (typeof window.showToast === "function") {
+              window.showToast("success", "Database updated successfully!");
+            }
+
+            // Redirect to articles after 2 seconds
+            setTimeout(() => {
+              window.location.href = "/admin/articles/create";
+            }, 2000);
+          } else {
+            throw new Error(data.error || "Update failed");
+          }
+        } catch (err) {
+          console.error(err);
+          btn.textContent = "Update Failed";
+          btn.disabled = false;
+          btn.className =
+            "inline-flex items-center justify-center rounded-md text-sm font-medium bg-red-600 text-white px-4 py-2";
+          status.innerHTML = "";
+          result.innerHTML = `
+          <div class="border border-red-500 bg-red-50 p-4 rounded-lg">
+            <div class="flex gap-3">
+              <svg class="w-5 h-5 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+              </svg>
+              <div>
+                <h4 class="font-semibold text-red-800">Update Failed</h4>
+                <p class="text-sm text-red-700 mt-1">${err.message}</p>
+                <p class="text-sm text-red-700 mt-2">Please try the manual SQL update option above.</p>
+              </div>
+            </div>
+          </div>
+        `;
+
+          if (typeof window.showToast === "function") {
+            window.showToast("error", "Update failed: " + err.message);
+          }
+        }
+      });
+  </script>
+</AdminLayout>

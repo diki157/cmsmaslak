@@ -1,0 +1,97 @@
+---
+import AdminLayout from "@/layouts/AdminLayout.astro";
+import Card from "@/components/ui/Card.astro";
+import CardContent from "@/components/ui/CardContent.astro";
+import Button from "@/components/ui/Button.astro";
+import { getDB } from "@/lib/db";
+
+let message = "";
+let error = "";
+
+const pool = await getDB();
+
+if (Astro.request.method === "POST") {
+  try {
+    if (pool) {
+      // Check if column exists first
+      const [columns] = await pool.query(
+        "SHOW COLUMNS FROM articles LIKE 'seo_score'"
+      );
+
+      if (columns.length === 0) {
+        // Add the column
+        await pool.query(
+          "ALTER TABLE articles ADD COLUMN seo_score INT DEFAULT 0"
+        );
+        message = "SEO Score field added successfully!";
+      } else {
+        message = "SEO Score field already exists.";
+      }
+
+      // Update existing articles to set seo_score to 0 if it's NULL
+      await pool.query(
+        "UPDATE articles SET seo_score = 0 WHERE seo_score IS NULL"
+      );
+    }
+  } catch (e) {
+    error = e.message;
+    console.error("Error adding seo_score field:", e);
+  }
+}
+---
+
+<AdminLayout title="Add SEO Score Field">
+  <div class="max-w-2xl mx-auto space-y-6">
+    <div>
+      <h1 class="text-3xl font-bold mb-2">Add SEO Score Field</h1>
+      <p class="text-muted-foreground">
+        This will add the seo_score field to the articles table.
+      </p>
+    </div>
+
+    {
+      message && (
+        <div class="p-4 bg-green-100 text-green-800 rounded-lg border border-green-200">
+          {message}
+        </div>
+      )
+    }
+
+    {
+      error && (
+        <div class="p-4 bg-red-100 text-red-800 rounded-lg border border-red-200">
+          Error: {error}
+        </div>
+      )
+    }
+
+    <Card>
+      <CardContent class="p-6">
+        <form method="POST" class="space-y-4">
+          <div>
+            <h3 class="font-semibold mb-2">What will this do?</h3>
+            <ul
+              class="list-disc list-inside space-y-1 text-sm text-muted-foreground"
+            >
+              <li>Add a new column "seo_score" (INT) to the articles table</li>
+              <li>Set default value to 0 for existing articles</li>
+              <li>Allow articles to store their calculated SEO score</li>
+            </ul>
+          </div>
+
+          <div class="pt-4 border-t">
+            <Button type="submit" class="w-full">
+              Add SEO Score Field to Database
+            </Button>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
+
+    <div class="text-center">
+      <a href="/admin/dashboard" class="text-sm text-primary hover:underline">
+        ← Back to Dashboard
+      </a>
+    </div>
+  </div>
+</AdminLayout>

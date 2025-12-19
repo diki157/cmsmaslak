@@ -1,0 +1,759 @@
+---
+import AdminLayout from "@/layouts/AdminLayout.astro";
+import Card from "@/components/ui/Card.astro";
+import CardContent from "@/components/ui/CardContent.astro";
+import Button from "@/components/ui/Button.astro";
+import {
+  SquarePen,
+  Trash2,
+  Search,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
+} from "@lucide/astro";
+import { getDB } from "@/lib/db";
+
+// Get query parameters
+const url = new URL(Astro.request.url);
+const currentPage = parseInt(url.searchParams.get("page") || "1");
+const searchQuery = url.searchParams.get("search") || "";
+const sortBy = url.searchParams.get("sort") || "priority";
+const sortOrder = url.searchParams.get("order") || "asc";
+
+const itemsPerPage = 10;
+const offset = (currentPage - 1) * itemsPerPage;
+
+const pool = await getDB();
+let roles = [];
+let totalRoles = 0;
+let totalPages = 0;
+
+if (pool) {
+  try {
+    // Build WHERE clause
+    let whereClause = "WHERE 1=1";
+    const queryParams = [];
+
+    if (searchQuery) {
+      whereClause +=
+        " AND (r.name LIKE ? OR r.slug LIKE ? OR r.description LIKE ?)";
+      const searchPattern = `%${searchQuery}%`;
+      queryParams.push(searchPattern, searchPattern, searchPattern);
+    }
+
+    // Valid sort columns mapping
+    const sortColumns = {
+      name: "r.name",
+      slug: "r.slug",
+      description: "r.description",
+      priority: "r.priority",
+      user_count: "user_count",
+    };
+
+    const validSortBy = sortColumns[sortBy] || "r.priority";
+    const validSortOrder = sortOrder === "asc" ? "ASC" : "DESC";
+
+    // Get total count
+    // Note: We need to count distinct roles because of the join if we were filtering on users,
+    // but here we filter on roles.
+    const countQuery = `
+      SELECT COUNT(DISTINCT r.id) as total 
+      FROM user_roles r
+      ${whereClause}
+    `;
+    const [countRows] = await pool.query(countQuery, queryParams);
+    totalRoles = countRows[0].total;
+    totalPages = Math.ceil(totalRoles / itemsPerPage);
+
+    // Get roles with pagination
+    const rolesQuery = `
+      SELECT 
+        r.*,
+        COUNT(u.id) as user_count
+      FROM user_roles r
+      LEFT JOIN users u ON u.role = r.slug
+      ${whereClause}
+      GROUP BY r.id
+      ORDER BY ${validSortBy} ${validSortOrder}
+      LIMIT ? OFFSET ?
+    `;
+
+    const [rows] = await pool.query(rolesQuery, [
+      ...queryParams,
+      itemsPerPage,
+      offset,
+    ]);
+    roles = rows;
+  } catch (e) {
+    console.error("Roles fetch error:", e);
+  }
+}
+
+// Helper function to build URL with params
+function buildUrl(params) {
+  const newUrl = new URL(url.toString());
+  Object.entries(params).forEach(([key, value]) => {
+    if (value) {
+      newUrl.searchParams.set(key, value);
+    } else {
+      newUrl.searchParams.delete(key);
+    }
+  });
+  return newUrl.pathname + newUrl.search;
+}
+
+// Helper function to get sort icon
+function getSortState(column) {
+  if (sortBy !== column) return "none";
+  return sortOrder;
+}
+
+// Pagination Logic
+const paginationItems = [];
+if (totalPages >= 1) {
+  for (let i = 1; i <= totalPages; i++) {
+    if (
+      i === 1 ||
+      i === totalPages ||
+      (i >= currentPage - 1 && i <= currentPage + 1)
+    ) {
+      paginationItems.push({ type: "page", page: i });
+    } else if (
+      (i === currentPage - 2 && currentPage > 3) ||
+      (i === currentPage + 2 && currentPage < totalPages - 2)
+    ) {
+      paginationItems.push({ type: "ellipsis" });
+    }
+  }
+}
+---
+
+<AdminLayout title="User Roles">
+  <div class="flex justify-between items-center mb-6">
+    <div class="flex items-center gap-4">
+      <h1 class="text-3xl font-bold">User Roles</h1>
+      <button
+        id="delete-selected-btn"
+        class="hidden px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 transition-colors"
+      >
+        Delete Selected (<span id="selected-count">0</span>)
+      </button>
+    </div>
+    <Button id="add-role-btn">Add Role</Button>
+  </div>
+
+  <!-- Search Section -->
+  <Card class="mb-6">
+    <CardContent class="p-4">
+      <form id="filter-form" class="flex flex-col md:flex-row gap-4">
+        <!-- Search Input -->
+        <div class="flex-1 relative">
+          <Search
+            class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"
+            size={20}
+          />
+          <input
+            type="text"
+            name="search"
+            id="search-input"
+            value={searchQuery}
+            placeholder="Search roles by name, slug, or description..."
+            class="w-full pl-10 pr-4 py-2 bg-background text-foreground border border-input rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
+          />
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex gap-2">
+          <button
+            type="submit"
+            class="px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors"
+          >
+            Apply
+          </button>
+          <a
+            href="/admin/roles"
+            class="px-4 py-2 border border-input rounded-md hover:bg-accent hover:text-accent-foreground transition-colors"
+          >
+            Clear
+          </a>
+        </div>
+      </form>
+
+      <!-- Active Filters Display -->
+      {
+        searchQuery && (
+          <div class="mt-4 flex items-center gap-2 text-sm text-gray-600">
+            <span class="font-medium">Active Filters:</span>
+            <span class="px-2 py-1 bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200 rounded">
+              Search: "{searchQuery}"
+            </span>
+            <span class="text-gray-500">({totalRoles} results)</span>
+          </div>
+        )
+      }
+    </CardContent>
+  </Card>
+
+  <Card>
+    <CardContent class="p-0">
+      <div class="relative w-full overflow-auto">
+        <table class="w-full caption-bottom text-sm">
+          <thead class="[&_tr]:border-b">
+            <tr
+              class="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted"
+            >
+              <th
+                class="h-12 px-4 text-left align-middle font-medium text-muted-foreground"
+              >
+                <input
+                  type="checkbox"
+                  id="select-all-checkbox"
+                  class="w-4 h-4 rounded border-input text-primary focus:ring-primary cursor-pointer bg-background"
+                />
+              </th>
+              <th
+                class="h-12 px-4 text-left align-middle font-medium text-muted-foreground"
+              >
+                <a
+                  href={buildUrl({
+                    sort: "name",
+                    order: getSortState("name") === "asc" ? "desc" : "asc",
+                    search: searchQuery,
+                    page: "1",
+                  })}
+                  class="flex items-center gap-2 hover:text-primary cursor-pointer"
+                >
+                  Name
+                  {
+                    getSortState("name") === "asc" ? (
+                      <ArrowUp size={16} class="text-primary" />
+                    ) : getSortState("name") === "desc" ? (
+                      <ArrowDown size={16} class="text-primary" />
+                    ) : (
+                      <ArrowUpDown size={16} class="text-gray-400" />
+                    )
+                  }
+                </a>
+              </th>
+              <th
+                class="h-12 px-4 text-left align-middle font-medium text-muted-foreground"
+              >
+                <a
+                  href={buildUrl({
+                    sort: "slug",
+                    order: getSortState("slug") === "asc" ? "desc" : "asc",
+                    search: searchQuery,
+                    page: "1",
+                  })}
+                  class="flex items-center gap-2 hover:text-primary cursor-pointer"
+                >
+                  Slug
+                  {
+                    getSortState("slug") === "asc" ? (
+                      <ArrowUp size={16} class="text-primary" />
+                    ) : getSortState("slug") === "desc" ? (
+                      <ArrowDown size={16} class="text-primary" />
+                    ) : (
+                      <ArrowUpDown size={16} class="text-gray-400" />
+                    )
+                  }
+                </a>
+              </th>
+              <th
+                class="h-12 px-4 text-left align-middle font-medium text-muted-foreground"
+              >
+                <a
+                  href={buildUrl({
+                    sort: "description",
+                    order:
+                      getSortState("description") === "asc" ? "desc" : "asc",
+                    search: searchQuery,
+                    page: "1",
+                  })}
+                  class="flex items-center gap-2 hover:text-primary cursor-pointer"
+                >
+                  Description
+                  {
+                    getSortState("description") === "asc" ? (
+                      <ArrowUp size={16} class="text-primary" />
+                    ) : getSortState("description") === "desc" ? (
+                      <ArrowDown size={16} class="text-primary" />
+                    ) : (
+                      <ArrowUpDown size={16} class="text-gray-400" />
+                    )
+                  }
+                </a>
+              </th>
+              <th
+                class="h-12 px-4 text-center align-middle font-medium text-muted-foreground"
+              >
+                <a
+                  href={buildUrl({
+                    sort: "user_count",
+                    order:
+                      getSortState("user_count") === "asc" ? "desc" : "asc",
+                    search: searchQuery,
+                    page: "1",
+                  })}
+                  class="flex items-center justify-center gap-2 hover:text-primary cursor-pointer"
+                >
+                  Users
+                  {
+                    getSortState("user_count") === "asc" ? (
+                      <ArrowUp size={16} class="text-primary" />
+                    ) : getSortState("user_count") === "desc" ? (
+                      <ArrowDown size={16} class="text-primary" />
+                    ) : (
+                      <ArrowUpDown size={16} class="text-gray-400" />
+                    )
+                  }
+                </a>
+              </th>
+              <th
+                class="h-12 px-4 text-center align-middle font-medium text-muted-foreground"
+              >
+                <a
+                  href={buildUrl({
+                    sort: "priority",
+                    order: getSortState("priority") === "asc" ? "desc" : "asc",
+                    search: searchQuery,
+                    page: "1",
+                  })}
+                  class="flex items-center justify-center gap-2 hover:text-primary cursor-pointer"
+                >
+                  Priority
+                  {
+                    getSortState("priority") === "asc" ? (
+                      <ArrowUp size={16} class="text-primary" />
+                    ) : getSortState("priority") === "desc" ? (
+                      <ArrowDown size={16} class="text-primary" />
+                    ) : (
+                      <ArrowUpDown size={16} class="text-gray-400" />
+                    )
+                  }
+                </a>
+              </th>
+              <th
+                class="h-12 px-4 text-right align-middle font-medium text-muted-foreground"
+                >Actions</th
+              >
+            </tr>
+          </thead>
+          <tbody class="[&_tr:last-child]:border-0">
+            {
+              roles.map((role) => (
+                <tr class="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted">
+                  <td class="p-4 align-middle">
+                    <input
+                      type="checkbox"
+                      class="role-checkbox w-4 h-4 rounded border-input text-primary focus:ring-primary cursor-pointer bg-background"
+                      data-id={role.id}
+                    />
+                  </td>
+                  <td class="p-4 align-middle font-medium">{role.name}</td>
+                  <td class="p-4 align-middle">
+                    <code class="bg-muted px-2 py-1 rounded text-sm font-mono">
+                      {role.slug}
+                    </code>
+                  </td>
+                  <td class="p-4 align-middle text-muted-foreground text-sm max-w-xs truncate">
+                    {role.description || "-"}
+                  </td>
+                  <td class="p-4 align-middle text-center">
+                    <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-primary/10 text-primary font-semibold text-xs">
+                      {role.user_count}
+                    </span>
+                  </td>
+                  <td class="p-4 align-middle text-center">{role.priority}</td>
+                  <td class="p-4 align-middle text-right space-x-2">
+                    <a
+                      href={`/admin/roles/${role.id}/permissions`}
+                      class="text-blue-600 hover:underline text-sm font-medium mr-2"
+                    >
+                      Permissions
+                    </a>
+                    <button
+                      class="edit-btn text-primary hover:underline"
+                      data-id={role.id}
+                      data-name={role.name}
+                      data-slug={role.slug}
+                      data-description={role.description}
+                      data-priority={role.priority}
+                      title="Edit Role"
+                    >
+                      <SquarePen class="text-orange-500" size={16} />
+                    </button>
+                    <button
+                      class="delete-btn text-destructive hover:underline"
+                      data-id={role.id}
+                      data-name={role.name}
+                      title="Delete Role"
+                    >
+                      <Trash2 class="text-red-500" size={16} />
+                    </button>
+                  </td>
+                </tr>
+              ))
+            }
+            {
+              roles.length === 0 && (
+                <tr>
+                  <td
+                    colspan="7"
+                    class="text-center py-8 text-muted-foreground"
+                  >
+                    No roles found matching your query
+                  </td>
+                </tr>
+              )
+            }
+          </tbody>
+        </table>
+      </div>
+    </CardContent>
+  </Card>
+
+  <!-- Pagination -->
+  <div
+    class="mt-6 flex flex-col sm:flex-row items-center justify-between gap-4"
+  >
+    <!-- Results Info -->
+    <div class="text-sm text-gray-600">
+      Showing {offset + 1} to {Math.min(offset + itemsPerPage, totalRoles)} of
+      {totalRoles} roles
+    </div>
+
+    <!-- Pagination Controls -->
+    <div class="flex items-center gap-2">
+      <!-- Previous Button -->
+      <a
+        href={currentPage > 1
+          ? buildUrl({
+              search: searchQuery,
+              sort: sortBy,
+              order: sortOrder,
+              page: (currentPage - 1).toString(),
+            })
+          : "#"}
+        class={`px-3 py-2 rounded-md border ${
+          currentPage > 1
+            ? "bg-background hover:bg-accent hover:text-accent-foreground text-foreground border-input"
+            : "bg-muted text-muted-foreground border-input cursor-not-allowed pointer-events-none opacity-50"
+        }`}
+        aria-disabled={currentPage <= 1}
+      >
+        Previous
+      </a>
+
+      <!-- Page Numbers -->
+      {
+        paginationItems.map((item) => {
+          if (item.type === "ellipsis") {
+            return <span class="px-2 text-gray-400">...</span>;
+          }
+
+          return (
+            <a
+              href={buildUrl({
+                search: searchQuery,
+                sort: sortBy,
+                order: sortOrder,
+                page: item.page.toString(),
+              })}
+              class={`px-4 py-2 rounded-md border ${
+                currentPage === item.page
+                  ? "bg-primary text-primary-foreground border-primary"
+                  : "bg-background hover:bg-accent hover:text-accent-foreground text-foreground border-input"
+              }`}
+            >
+              {item.page}
+            </a>
+          );
+        })
+      }
+
+      <!-- Next Button -->
+      <a
+        href={currentPage < totalPages
+          ? buildUrl({
+              search: searchQuery,
+              sort: sortBy,
+              order: sortOrder,
+              page: (currentPage + 1).toString(),
+            })
+          : "#"}
+        class={`px-3 py-2 rounded-md border ${
+          currentPage < totalPages
+            ? "bg-background hover:bg-accent hover:text-accent-foreground text-foreground border-input"
+            : "bg-muted text-muted-foreground border-input cursor-not-allowed pointer-events-none opacity-50"
+        }`}
+        aria-disabled={currentPage >= totalPages}
+      >
+        Next
+      </a>
+    </div>
+  </div>
+
+  <!-- Add/Edit Role Modal -->
+  <div
+    id="role-modal"
+    class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50"
+  >
+    <div class="bg-background rounded-lg p-6 w-full max-w-md">
+      <h2 id="modal-title" class="text-2xl font-bold mb-4">Add Role</h2>
+      <form id="role-form" class="space-y-4">
+        <input type="hidden" id="role-id" name="id" />
+
+        <div>
+          <label for="role-name" class="block text-sm font-medium mb-2"
+            >Name *</label
+          >
+          <input
+            type="text"
+            id="role-name"
+            name="name"
+            class="w-full px-3 py-2 border rounded-lg"
+            required
+          />
+        </div>
+
+        <div>
+          <label for="role-slug" class="block text-sm font-medium mb-2"
+            >Slug *</label
+          >
+          <input
+            type="text"
+            id="role-slug"
+            name="slug"
+            class="w-full px-3 py-2 border rounded-lg"
+            required
+            pattern="[a-z0-9-]+"
+            title="Only lowercase letters, numbers, and hyphens"
+          />
+          <p class="text-xs text-muted-foreground mt-1">
+            e.g: editor, admin, author
+          </p>
+        </div>
+
+        <div>
+          <label for="role-description" class="block text-sm font-medium mb-2"
+            >Description</label
+          >
+          <textarea
+            id="role-description"
+            name="description"
+            class="w-full px-3 py-2 border rounded-lg"
+            rows="3"></textarea>
+        </div>
+
+        <div>
+          <label for="role-priority" class="block text-sm font-medium mb-2"
+            >Priority</label
+          >
+          <input
+            type="number"
+            id="role-priority"
+            name="priority"
+            class="w-full px-3 py-2 border rounded-lg"
+            value="100"
+            min="1"
+          />
+          <p class="text-xs text-muted-foreground mt-1">
+            Lower number = higher priority
+          </p>
+        </div>
+
+        <div class="flex gap-2 justify-end">
+          <Button type="button" id="cancel-btn" variant="outline">Cancel</Button
+          >
+          <Button type="submit">Save</Button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const modal = document.getElementById("role-modal");
+    const modalTitle = document.getElementById("modal-title");
+    const roleForm = document.getElementById("role-form");
+    const addBtn = document.getElementById("add-role-btn");
+    const cancelBtn = document.getElementById("cancel-btn");
+    const roleName = document.getElementById("role-name");
+    const roleSlug = document.getElementById("role-slug");
+
+    // Auto-generate slug from name
+    roleName?.addEventListener("input", (e) => {
+      // @ts-ignore
+      if (!document.getElementById("role-id").value) {
+        // @ts-ignore
+        const name = e.target.value;
+        roleSlug.value = name
+          .toLowerCase()
+          .replace(/[^a-z0-9\s-]/g, "")
+          .replace(/\s+/g, "-");
+      }
+    });
+
+    // Add role button
+    addBtn?.addEventListener("click", () => {
+      modalTitle.textContent = "Add Role";
+      // @ts-ignore
+      roleForm?.reset();
+      // @ts-ignore
+      document.getElementById("role-id").value = "";
+      modal?.classList.remove("hidden");
+    });
+
+    // Edit role buttons (delegated)
+    document.addEventListener("click", (e) => {
+      // @ts-ignore
+      const target = e.target.closest(".edit-btn");
+      if (target) {
+        modalTitle.textContent = "Edit Role";
+        // @ts-ignore
+        document.getElementById("role-id").value = target.dataset.id || "";
+        // @ts-ignore
+        document.getElementById("role-name").value = target.dataset.name || "";
+        // @ts-ignore
+        document.getElementById("role-slug").value = target.dataset.slug || "";
+        // @ts-ignore
+        document.getElementById("role-description").value =
+          target.dataset.description || "";
+        // @ts-ignore
+        document.getElementById("role-priority").value =
+          target.dataset.priority || "100";
+        modal?.classList.remove("hidden");
+      }
+    });
+
+    // Cancel button
+    cancelBtn?.addEventListener("click", () => {
+      modal?.classList.add("hidden");
+    });
+
+    // Form submit
+    roleForm?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const formData = new FormData(roleForm);
+      const data = Object.fromEntries(formData.entries());
+      const id = data.id;
+
+      try {
+        const res = await fetch("/api/roles", {
+          method: id ? "PUT" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data),
+        });
+
+        if (!res.ok) throw new Error("Failed to save role");
+
+        window.showToast(
+          "success",
+          `Role ${id ? "updated" : "created"} successfully`
+        );
+        setTimeout(() => location.reload(), 1000);
+      } catch (error) {
+        window.showToast("error", error.message);
+      }
+    });
+
+    // Delete buttons (delegated)
+    document.addEventListener("click", async (e) => {
+      // @ts-ignore
+      const target = e.target.closest(".delete-btn");
+      if (target) {
+        const id = target.dataset.id;
+        const name = target.dataset.name;
+
+        const confirmed = await window.showConfirm(
+          "Delete Role?",
+          `Are you sure you want to delete "${name}"?`,
+          "warning"
+        );
+
+        if (confirmed) {
+          try {
+            const res = await fetch("/api/roles", {
+              method: "DELETE",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ id }),
+            });
+
+            if (!res.ok) throw new Error("Failed to delete role");
+
+            window.showToast("success", "Role deleted successfully");
+            setTimeout(() => location.reload(), 1000);
+          } catch (error) {
+            window.showToast("error", error.message);
+          }
+        }
+      }
+    });
+
+    // Bulk Actions
+    const selectAllCheckbox = document.getElementById("select-all-checkbox");
+    const roleCheckboxes = document.getElementsByClassName("role-checkbox");
+    const deleteSelectedBtn = document.getElementById("delete-selected-btn");
+    const selectedCountSpan = document.getElementById("selected-count");
+
+    function updateSelectedCount() {
+      const checked = document.querySelectorAll(".role-checkbox:checked");
+      selectedCountSpan.textContent = checked.length;
+      if (checked.length > 0) {
+        deleteSelectedBtn.classList.remove("hidden");
+      } else {
+        deleteSelectedBtn.classList.add("hidden");
+      }
+    }
+
+    if (selectAllCheckbox) {
+      selectAllCheckbox.addEventListener("change", (e) => {
+        Array.from(roleCheckboxes).forEach((cb) => {
+          // @ts-ignore
+          cb.checked = e.target.checked;
+        });
+        updateSelectedCount();
+      });
+    }
+
+    Array.from(roleCheckboxes).forEach((cb) => {
+      cb.addEventListener("change", updateSelectedCount);
+    });
+
+    deleteSelectedBtn?.addEventListener("click", async () => {
+      const checked = document.querySelectorAll(".role-checkbox:checked");
+      // @ts-ignore
+      const ids = Array.from(checked).map((cb) => cb.dataset.id);
+
+      if (ids.length === 0) return;
+
+      const confirmed = await window.showConfirm(
+        "Bulk Delete",
+        `Delete ${ids.length} selected roles?`,
+        "warning"
+      );
+      if (confirmed) {
+        let errors = 0;
+        for (const id of ids) {
+          try {
+            const res = await fetch("/api/roles", {
+              method: "DELETE",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ id }),
+            });
+            if (!res.ok) errors++;
+          } catch (e) {
+            errors++;
+          }
+        }
+
+        if (errors > 0) {
+          window.showToast("warning", `Completed with ${errors} errors.`);
+        } else {
+          window.showToast("success", "Roles deleted successfully");
+        }
+        setTimeout(() => location.reload(), 1000);
+      }
+    });
+  </script>
+</AdminLayout>

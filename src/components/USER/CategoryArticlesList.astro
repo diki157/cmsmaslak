@@ -1,0 +1,155 @@
+---
+import { getDB } from "@/lib/db";
+
+const pool = await getDB();
+let categories = [];
+let articles = [];
+
+if (pool) {
+  // Get all categories
+  const [cats] = await pool.query(`
+    SELECT id, name, slug 
+    FROM categories 
+    ORDER BY name ASC
+  `);
+  categories = cats;
+
+  // Get all articles for initial load
+  const [arts] = await pool.query(`
+    SELECT 
+      articles.id, 
+      articles.title, 
+      articles.slug, 
+      articles.featured_image, 
+      articles.created_at,
+      articles.category_id,
+      categories.name as category_name,
+      categories.slug as category_slug
+    FROM articles
+    LEFT JOIN categories ON articles.category_id = categories.id
+    WHERE articles.status = 'published'
+    ORDER BY articles.created_at DESC
+    LIMIT 10
+  `);
+  articles = arts;
+}
+
+const formatDate = (dateString: string) => {
+  const options: Intl.DateTimeFormatOptions = {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  };
+  return new Date(dateString).toLocaleDateString("id-ID", options);
+};
+---
+
+<div
+  class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border dark:border-gray-700 p-4"
+>
+  <!-- Header with Title and Filter -->
+  <div class="flex items-center justify-between mb-4">
+    <h2
+      class="lg:text-xl text-md font-bold border-l-4 border-primary pl-4 whitespace-nowrap"
+    >
+      Kategori Artikel
+    </h2>
+  </div>
+
+  <!-- Category Filter -->
+  <div class="mb-4">
+    <select
+      id="category-filter"
+      class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-primary focus:border-primary"
+    >
+      <option value="">Semua Kategori</option>
+      {categories.map((cat) => <option value={cat.id}>{cat.name}</option>)}
+    </select>
+  </div>
+
+  <!-- Articles List -->
+  <div id="articles-list" class="space-y-1">
+    {
+      articles.map((article) => (
+        <a
+          href={`/article/${article.slug}`}
+          class="article-item border-[1px] border-gray-100 flex gap-1 group hover:bg-gray-50 dark:hover:bg-gray-700/50 rounded-lg  transition-colors"
+          data-category={article.category_id || ""}
+        >
+          {/* Content */}
+          <div class="flex-1 min-w-0">
+            <h4 class="font-semibold border-b-[1px] border-b-gray-300 text-xs line-clamp-1 text-gray-900 dark:text-gray-100 group-hover:text-primary transition-colors mb-1">
+              {article.title}
+            </h4>
+          </div>
+        </a>
+      ))
+    }
+  </div>
+
+  <!-- No Results Message -->
+  <div
+    id="no-results"
+    class="hidden text-center py-4 text-gray-500 dark:text-gray-400"
+  >
+    <svg
+      class="w-12 h-12 mx-auto mb-3 opacity-50"
+      fill="none"
+      stroke="currentColor"
+      viewBox="0 0 24 24"
+    >
+      <path
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        stroke-width="2"
+        d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+      ></path>
+    </svg>
+    <p class="text-sm">Tidak ada artikel dalam kategori ini</p>
+  </div>
+</div>
+
+<script>
+  const categoryFilter = document.getElementById(
+    "category-filter"
+  ) as HTMLSelectElement;
+  const articlesList = document.getElementById("articles-list") as HTMLElement;
+  const noResults = document.getElementById("no-results") as HTMLElement;
+
+  if (categoryFilter && articlesList) {
+    categoryFilter.addEventListener("change", function () {
+      const selectedCategory = this.value;
+      const articles = articlesList.querySelectorAll(".article-item");
+      let visibleCount = 0;
+
+      articles.forEach((article) => {
+        const articleCategory = (article as HTMLElement).dataset.category;
+
+        if (!selectedCategory || articleCategory === selectedCategory) {
+          (article as HTMLElement).style.display = "flex";
+          visibleCount++;
+        } else {
+          (article as HTMLElement).style.display = "none";
+        }
+      });
+
+      // Show/hide no results message
+      if (visibleCount === 0) {
+        articlesList.style.display = "none";
+        noResults.style.display = "block";
+      } else {
+        articlesList.style.display = "block";
+        noResults.style.display = "none";
+      }
+    });
+  }
+</script>
+
+<style>
+  .line-clamp-2 {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+</style>

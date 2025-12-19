@@ -1,0 +1,72 @@
+---
+import AdminLayout from "@/layouts/AdminLayout.astro";
+import ArticleForm from "@/components/admin/ArticleForm.astro";
+import { getDB } from "@/lib/db";
+
+const { id } = Astro.params;
+const pool = await getDB();
+let article = null;
+let categories = [];
+let authors = [];
+let tags = [];
+
+if (pool) {
+  const [rows] = await pool.query("SELECT * FROM articles WHERE id = ?", [id]);
+  if (rows.length > 0) article = rows[0];
+
+  const [catRows] = await pool.query("SELECT * FROM categories");
+  categories = catRows;
+
+  const [authorRows] = await pool.query(
+    "SELECT id, name, email FROM authors ORDER BY name"
+  );
+  authors = authorRows;
+
+  const [tagRows] = await pool.query("SELECT * FROM tags ORDER BY name");
+  tags = tagRows;
+}
+
+if (!article) {
+  return Astro.redirect("/admin/articles");
+}
+
+const session = Astro.cookies.get("admin_session");
+const currentUserId = session?.value ? parseInt(session.value) : null;
+---
+
+<AdminLayout title="Edit Article">
+  <div class="space-y-6">
+    <div class="flex items-center gap-4">
+      <a href="/admin/articles">
+        <div class="p-2 rounded-lg border hover:bg-muted transition-colors">
+          <svg
+            class="w-4 h-4"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
+          </svg>
+        </div>
+      </a>
+      <div>
+        <h1 class="text-3xl font-bold">Edit Article</h1>
+        <p class="text-sm text-muted-foreground">
+          Update article with SEO optimization
+        </p>
+      </div>
+    </div>
+
+    <ArticleForm
+      article={article}
+      categories={categories}
+      authors={authors}
+      tags={tags}
+      currentUserId={currentUserId}
+    />
+  </div>
+</AdminLayout>

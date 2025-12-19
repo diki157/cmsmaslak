@@ -1,0 +1,109 @@
+---
+import InstallLayout from "@/layouts/InstallLayout.astro";
+import Card from "@/components/ui/Card.astro";
+import CardHeader from "@/components/ui/CardHeader.astro";
+import CardTitle from "@/components/ui/CardTitle.astro";
+import CardContent from "@/components/ui/CardContent.astro";
+import CardFooter from "@/components/ui/CardFooter.astro";
+import Input from "@/components/ui/Input.astro";
+import PasswordInput from "@/components/ui/PasswordInput.astro";
+import Label from "@/components/ui/Label.astro";
+import Button from "@/components/ui/Button.astro";
+
+// Session check handled by middleware
+---
+
+<InstallLayout title="Admin Login">
+  <Card class="w-[350px]">
+    <CardHeader>
+      <CardTitle>Admin Login</CardTitle>
+    </CardHeader>
+    <CardContent>
+      <form id="login-form" class="space-y-4">
+        <div class="space-y-2">
+          <Label htmlFor="email">Email</Label>
+          <Input id="email" name="email" type="email" required />
+        </div>
+        <div class="space-y-2">
+          <Label htmlFor="password">Password</Label>
+          <PasswordInput
+            id="password"
+            name="password"
+            required
+            autocomplete="current-password"
+          />
+        </div>
+        <div id="error-message" class="text-destructive text-sm hidden"></div>
+      </form>
+    </CardContent>
+    <CardFooter class="flex justify-end">
+      <Button type="submit" form="login-form">Login</Button>
+    </CardFooter>
+  </Card>
+
+  <script>
+    // Client-side check: If user already has session, redirect to dashboard
+    async function checkSession() {
+      try {
+        const response = await fetch("/api/check-session", {
+          credentials: "include",
+        });
+        if (response.ok) {
+          const data = await response.json();
+          if (data.authenticated) {
+            window.location.href = "/admin/dashboard";
+            return true;
+          }
+        }
+      } catch (e) {
+        // Session check failed, allow login
+      }
+      return false;
+    }
+
+    // Check session on page load
+    checkSession();
+
+    const form = document.getElementById("login-form");
+    const errorMsg = document.getElementById("error-message");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      if (!validateForm(form)) {
+        return;
+      }
+
+      errorMsg.classList.add("hidden");
+      errorMsg.textContent = "";
+
+      const formData = new FormData(form);
+      const data = Object.fromEntries(formData.entries());
+
+      try {
+        const response = await fetch("/api/login", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(data),
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+          throw new Error(result.error || "Login failed");
+        }
+
+        window.showToast("success", "Login successful!");
+        setTimeout(() => {
+          window.location.href = "/admin/dashboard";
+        }, 1000);
+      } catch (error) {
+        window.showToast("error", error.message);
+        errorMsg.textContent = error.message;
+        errorMsg.classList.remove("hidden");
+      }
+    });
+  </script>
+</InstallLayout>

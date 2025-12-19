@@ -1,0 +1,188 @@
+---
+import AdminLayout from "@/layouts/AdminLayout.astro";
+import Card from "@/components/ui/Card.astro";
+import CardHeader from "@/components/ui/CardHeader.astro";
+import CardTitle from "@/components/ui/CardTitle.astro";
+import CardContent from "@/components/ui/CardContent.astro";
+import Button from "@/components/ui/Button.astro";
+import Input from "@/components/ui/Input.astro";
+import { getDB } from "@/lib/db";
+
+const pool = await getDB();
+let images = [];
+
+if (pool) {
+  const [rows] = await pool.query(
+    "SELECT * FROM gallery ORDER BY created_at DESC"
+  );
+  images = rows;
+}
+---
+
+<AdminLayout title="Gallery">
+  <div class="flex justify-between items-center mb-6">
+    <h1 class="text-3xl font-bold">Gallery</h1>
+    <div>
+      <input type="file" id="file-upload" class="hidden" accept="image/*" />
+      <Button id="upload-btn">Upload Image</Button>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+    {
+      images.map((image) => (
+        <Card
+          class="overflow-hidden group relative image-card"
+          data-card-id={image.id}
+        >
+          <div class="aspect-square relative bg-muted flex items-center justify-center">
+            <img
+              src={image.path}
+              alt={image.original_name}
+              class="object-cover w-full h-full transition-transform group-hover:scale-105"
+              onerror="this.parentElement.parentElement.style.display='none'"
+            />
+          </div>
+          <div class="p-2 text-xs truncate text-center bg-muted">
+            {image.original_name}
+          </div>
+          <button
+            class="absolute top-2 right-2 bg-destructive text-white p-1 rounded opacity-0 group-hover:opacity-100 transition-opacity delete-btn"
+            data-id={image.id}
+          >
+            X
+          </button>
+        </Card>
+      ))
+    }
+  </div>
+
+  <script>
+    const uploadBtn = document.getElementById("upload-btn");
+    const fileInput = document.getElementById("file-upload");
+
+    uploadBtn.addEventListener("click", () => fileInput.click());
+
+    fileInput.addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      // Validate file type
+      const validTypes = [
+        "image/jpeg",
+        "image/jpg",
+        "image/png",
+        "image/webp",
+        "image/gif",
+      ];
+      if (!validTypes.includes(file.type)) {
+        await Swal.fire({
+          title: "Tipe File Tidak Valid!",
+          text: "Hanya file gambar (JPG, PNG, WEBP, GIF) yang diizinkan",
+          icon: "error",
+        });
+        e.target.value = ""; // Reset input
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append("file", file);
+
+      try {
+        uploadBtn.disabled = true;
+        uploadBtn.textContent = "Uploading...";
+
+        const res = await fetch("/api/upload", {
+          method: "POST",
+          body: formData,
+        });
+
+        const data = await res.json();
+
+        if (res.ok) {
+          await Swal.fire({
+            title: "Berhasil!",
+            text: "Gambar berhasil diupload",
+            icon: "success",
+            timer: 1500,
+            showConfirmButton: false,
+          });
+          setTimeout(() => window.location.reload(), 1500);
+        } else {
+          await Swal.fire({
+            title: "Upload Gagal!",
+            text: data.error || "Gagal mengupload gambar",
+            icon: "error",
+          });
+        }
+      } catch (err) {
+        console.error(err);
+        await Swal.fire({
+          title: "Error!",
+          text: "Terjadi kesalahan saat mengupload",
+          icon: "error",
+        });
+      } finally {
+        uploadBtn.disabled = false;
+        uploadBtn.textContent = "Upload Image";
+        e.target.value = ""; // Reset input
+      }
+    });
+
+    // Delete functionality
+    const deleteButtons = document.querySelectorAll(".delete-btn");
+
+    deleteButtons.forEach((btn) => {
+      btn.addEventListener("click", async (e) => {
+        const id = e.target.dataset.id;
+
+        // Use SweetAlert2 for confirmation
+        const result = await Swal.fire({
+          title: "Hapus Gambar?",
+          text: "Gambar yang dihapus tidak dapat dikembalikan!",
+          icon: "warning",
+          showCancelButton: true,
+          confirmButtonColor: "#d33",
+          cancelButtonColor: "#3085d6",
+          confirmButtonText: "Ya, Hapus!",
+          cancelButtonText: "Batal",
+        });
+
+        if (!result.isConfirmed) {
+          return;
+        }
+
+        try {
+          const res = await fetch(`/api/gallery/${id}`, {
+            method: "DELETE",
+          });
+
+          if (res.ok) {
+            await Swal.fire({
+              title: "Terhapus!",
+              text: "Gambar berhasil dihapus",
+              icon: "success",
+              timer: 1500,
+              showConfirmButton: false,
+            });
+            setTimeout(() => window.location.reload(), 1500);
+          } else {
+            const data = await res.json();
+            await Swal.fire({
+              title: "Error!",
+              text: data.error || "Gagal menghapus gambar",
+              icon: "error",
+            });
+          }
+        } catch (err) {
+          console.error(err);
+          await Swal.fire({
+            title: "Error!",
+            text: "Error menghapus gambar",
+            icon: "error",
+          });
+        }
+      });
+    });
+  </script>
+</AdminLayout>

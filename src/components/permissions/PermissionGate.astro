@@ -1,0 +1,41 @@
+---
+/**
+ * Permission Gate Component
+ * Shows content only if user has the required permission
+ *
+ * Usage:
+ * <PermissionGate module="articles" action="create">
+ *   <Button>Create Article</Button>
+ * </PermissionGate>
+ */
+
+interface Props {
+  module: string;
+  action: string;
+  fallback?: string;
+}
+
+const { module, action, fallback } = Astro.props;
+const permissions = Astro.locals.permissions || {};
+const user = Astro.locals.user;
+
+// Admin bypass - admin role has all permissions
+const isAdmin = user?.role === "admin";
+
+// Check if user has permission
+const hasPermission =
+  isAdmin || (permissions[module] && permissions[module].includes(action));
+
+// If no permission and no fallback, return null (hide content)
+if (!hasPermission && !fallback) {
+  return null;
+}
+---
+
+{
+  hasPermission ? (
+    <slot />
+  ) : fallback ? (
+    <div class="text-muted-foreground text-sm">{fallback}</div>
+  ) : null
+}

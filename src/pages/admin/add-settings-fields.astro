@@ -1,0 +1,90 @@
+---
+import { getDB } from "@/lib/db";
+
+const pool = await getDB();
+let message = "";
+let success = false;
+
+if (pool) {
+  try {
+    // Check if fields exist, if not insert default values
+    const fieldsToAdd = [
+      { key: "site_url", value: "" },
+      { key: "social_media", value: "[]" },
+    ];
+
+    for (const field of fieldsToAdd) {
+      const [existing] = await pool.query(
+        "SELECT * FROM settings WHERE key_name = ?",
+        [field.key]
+      );
+
+      if (existing.length === 0) {
+        await pool.query(
+          "INSERT INTO settings (key_name, value) VALUES (?, ?)",
+          [field.key, field.value]
+        );
+        message += `Added ${field.key}\n`;
+      } else {
+        message += `${field.key} already exists\n`;
+      }
+    }
+
+    success = true;
+    message += "\nSettings fields checked successfully!";
+  } catch (error) {
+    message = `Error: ${error.message}`;
+  }
+}
+---
+
+<!doctype html>
+<html>
+  <head>
+    <title>Add Settings Fields</title>
+    <style>
+      body {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        max-width: 800px;
+        margin: 50px auto;
+        padding: 20px;
+      }
+      .message {
+        padding: 20px;
+        border-radius: 8px;
+        white-space: pre-wrap;
+      }
+      .success {
+        background: #d4edda;
+        color: #155724;
+        border: 1px solid #c3e6cb;
+      }
+      .error {
+        background: #f8d7da;
+        color: #721c24;
+        border: 1px solid #f5c6cb;
+      }
+      a {
+        display: inline-block;
+        margin-top: 20px;
+        padding: 10px 20px;
+        background: #007bff;
+        color: white;
+        text-decoration: none;
+        border-radius: 5px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Add Settings Fields</h1>
+
+    <div class={success ? "message success" : "message error"}>
+      {message}
+    </div>
+
+    <a href="/admin/settings">Go to Settings</a>
+  </body>
+</html>

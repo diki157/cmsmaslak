@@ -1,0 +1,90 @@
+---
+import MainLayout from "@/layouts/MainLayout.astro";
+import Card from "@/components/ui/Card.astro";
+import { getDB } from "@/lib/db";
+import type { Article, Category } from "@/lib/types";
+
+const { slug } = Astro.params;
+const pool = await getDB();
+let category: Category | null = null;
+let articles: Article[] = [];
+
+if (pool) {
+  const [catRows] = await pool.query(
+    "SELECT * FROM categories WHERE slug = ?",
+    [slug]
+  );
+  if (catRows.length > 0) {
+    category = catRows[0] as Category;
+    const [artRows] = await pool.query(
+      `
+            SELECT articles.*, categories.name as category_name 
+            FROM articles 
+            LEFT JOIN categories ON articles.category_id = categories.id 
+            WHERE category_id = ? AND status = 'published'
+            ORDER BY created_at DESC
+        `,
+      [category.id]
+    );
+    articles = artRows as Article[];
+  }
+}
+
+if (!category) {
+  return Astro.redirect("/404");
+}
+---
+
+<MainLayout title={category.name}>
+  <header class="mb-12 text-center">
+    <h1 class="text-4xl font-bold mb-2">{category.name}</h1>
+    <p class="text-muted-foreground">
+      Browsing all articles in {category.name}
+    </p>
+  </header>
+
+  <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+    {
+      articles.length > 0 ? (
+        articles.map((article) => (
+          <Card class="overflow-hidden hover:shadow-lg transition-shadow group h-full flex flex-col">
+            <div class="aspect-video overflow-hidden relative">
+              {article.featured_image ? (
+                <img
+                  src={article.featured_image}
+                  alt={article.title}
+                  class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                />
+              ) : (
+                <div class="w-full h-full bg-muted flex items-center justify-center text-muted-foreground">
+                  No Image
+                </div>
+              )}
+            </div>
+            <div class="p-6 flex-1 flex flex-col">
+              <div class="text-xs text-muted-foreground mb-2">
+                {new Date(article.created_at).toLocaleDateString()}
+              </div>
+              <h3 class="text-xl font-bold mb-2 line-clamp-2 group-hover:text-primary transition-colors">
+                <a href={`/article/${article.slug}`}>{article.title}</a>
+              </h3>
+              <p class="text-muted-foreground text-sm line-clamp-3 mb-4 flex-1">
+                {article.excerpt}
+              </p>
+              <a
+                href={`/article/${article.slug}`}
+                class="text-primary text-sm font-medium hover:underline mt-auto"
+              >
+                Read Article
+              </a>
+            </div>
+          </Card>
+        ))
+      ) : (
+        <div class="col-span-full text-center py-12 text-muted-foreground">
+          No articles found in this category.
+        </div>
+      )
+    }
+  </div>
+</MainLayout>

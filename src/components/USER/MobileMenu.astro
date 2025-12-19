@@ -1,0 +1,400 @@
+---
+interface MenuItem {
+  label: string;
+  url: string;
+  children?: MenuItem[];
+}
+
+interface Props {
+  siteTitle: string;
+  logoUrl?: string;
+  menuItems: MenuItem[];
+}
+
+const { siteTitle, logoUrl, menuItems } = Astro.props;
+---
+
+<!-- Mobile Menu Overlay -->
+<div
+  id="mobile-menu-backdrop"
+  class="fixed inset-0 bg-black/60 backdrop-blur-sm z-[60] lg:hidden hidden transition-opacity duration-300"
+>
+</div>
+
+<!-- Mobile Navigation Drawer -->
+<aside
+  id="mobile-menu"
+  class="fixed top-0 left-0 h-full w-80 bg-card border-r z-[70] transform -translate-x-full lg:hidden transition-transform duration-300 ease-in-out overflow-y-auto"
+>
+  <div class="flex flex-col h-full">
+    <!-- Mobile Menu Header -->
+    <div class="flex items-center justify-between p-4 border-b">
+      <a href="/" class="flex items-center gap-3">
+        {logoUrl && <img src={logoUrl} alt={siteTitle} class="h-12" />}
+        {
+          !logoUrl && (
+            <span class="text-xl font-bold text-primary">{siteTitle}</span>
+          )
+        }
+      </a>
+      <button
+        id="close-mobile-menu"
+        class="p-2 hover:bg-muted rounded-lg transition-colors"
+        aria-label="Close menu"
+      >
+        <svg
+          class="w-6 h-6"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M6 18L18 6M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Search Section in Mobile Menu -->
+    <div class="p-4 border-b">
+      <div class="relative">
+        <input
+          type="search"
+          id="mobile-menu-search"
+          placeholder="Cari artikel atau halaman..."
+          autocomplete="off"
+          class="w-full pl-10 pr-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 bg-background text-foreground"
+        />
+        <svg
+          class="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+        </svg>
+        <div
+          id="mobile-menu-loading"
+          class="hidden absolute right-3 top-1/2 -translate-y-1/2"
+        >
+          <svg
+            class="animate-spin h-4 w-4 text-primary"
+            xmlns="http://www.w3.org/2000/svg"
+            fill="none"
+            viewBox="0 0 24 24"
+          >
+            <circle
+              class="opacity-25"
+              cx="12"
+              cy="12"
+              r="10"
+              stroke="currentColor"
+              stroke-width="4"></circle>
+            <path
+              class="opacity-75"
+              fill="currentColor"
+              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+            ></path>
+          </svg>
+        </div>
+      </div>
+      <!-- Results Container -->
+      <div id="mobile-menu-search-results" class="hidden mt-4 space-y-4"></div>
+    </div>
+
+    <!-- Mobile Menu Items -->
+    <nav class="flex-1 p-4 space-y-2">
+      {
+        menuItems.map((item) => (
+          <div class="mobile-menu-item">
+            <a
+              href={item.url}
+              class="flex items-center justify-between px-4 py-3 rounded-lg hover:bg-muted transition-colors font-bold uppercase tracking-wide text-sm"
+            >
+              <span>{item.label}</span>
+              {item.children && item.children.length > 0 && (
+                <svg
+                  class="w-4 h-4 transform transition-transform mobile-chevron"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M19 9l-7 7-7-7"
+                  />
+                </svg>
+              )}
+            </a>
+
+            {/* Mobile Submenu */}
+            {item.children && item.children.length > 0 && (
+              <div class="mobile-submenu max-h-0 overflow-hidden transition-all duration-300 pl-4">
+                <a
+                  href={item.url}
+                  class="block px-4 py-2 text-sm text-muted-foreground hover:text-primary rounded-md hover:bg-muted transition-colors"
+                >
+                  Semua
+                </a>
+                {item.children.map((child) => (
+                  <a
+                    href={child.url}
+                    class="block px-4 py-2 text-sm text-muted-foreground hover:text-primary rounded-md hover:bg-muted transition-colors"
+                  >
+                    {child.label}
+                  </a>
+                ))}
+              </div>
+            )}
+          </div>
+        ))
+      }
+    </nav>
+  </div>
+</aside>
+
+<script>
+  // @ts-nocheck
+  // Mobile Menu Handler
+  document.addEventListener("astro:page-load", initMobileMenu);
+  document.addEventListener("DOMContentLoaded", initMobileMenu);
+
+  function initMobileMenu() {
+    const mobileMenu = document.getElementById("mobile-menu");
+    const mobileMenuBackdrop = document.getElementById("mobile-menu-backdrop");
+    const hamburgerBtn = document.getElementById("hamburger-menu");
+    const closeMenuBtn = document.getElementById("close-mobile-menu");
+
+    function openMobileMenu() {
+      if (mobileMenu && mobileMenuBackdrop) {
+        mobileMenu.classList.remove("-translate-x-full");
+        mobileMenuBackdrop.classList.remove("hidden");
+        document.body.style.overflow = "hidden";
+        // Focus search input slightly after opening
+        setTimeout(() => {
+          const input = document.getElementById("mobile-menu-search");
+          if (input) input.focus();
+        }, 100);
+      }
+    }
+
+    function closeMobileMenu() {
+      if (mobileMenu && mobileMenuBackdrop) {
+        mobileMenu.classList.add("-translate-x-full");
+        mobileMenuBackdrop.classList.add("hidden");
+        document.body.style.overflow = "auto";
+      }
+    }
+
+    // Event listeners
+    if (hamburgerBtn) {
+      hamburgerBtn.addEventListener("click", openMobileMenu);
+    }
+
+    if (closeMenuBtn) {
+      closeMenuBtn.addEventListener("click", closeMobileMenu);
+    }
+
+    if (mobileMenuBackdrop) {
+      mobileMenuBackdrop.addEventListener("click", closeMobileMenu);
+    }
+
+    // Handle mobile submenu toggles
+    const mobileMenuItems = document.querySelectorAll(".mobile-menu-item");
+
+    mobileMenuItems.forEach((item) => {
+      const link = item.querySelector("a");
+      const submenu = item.querySelector(
+        ".mobile-submenu"
+      ) as HTMLElement | null;
+      const chevron = item.querySelector(".mobile-chevron");
+
+      if (submenu && chevron && link) {
+        link.addEventListener("click", (e) => {
+          e.preventDefault();
+
+          // Toggle submenu
+          const isExpanded =
+            submenu.style.maxHeight && submenu.style.maxHeight !== "0px";
+
+          if (isExpanded) {
+            submenu.style.maxHeight = "0px";
+            chevron.classList.remove("rotate-180");
+          } else {
+            submenu.style.maxHeight = submenu.scrollHeight + "px";
+            chevron.classList.add("rotate-180");
+          }
+        });
+
+        // Allow submenu links to navigate
+        const submenuLinks = submenu.querySelectorAll("a");
+        submenuLinks.forEach((sublink) => {
+          sublink.addEventListener("click", (e) => {
+            e.stopPropagation();
+            closeMobileMenu();
+          });
+        });
+      } else if (link) {
+        // For menu items without submenu, close menu on click
+        link.addEventListener("click", closeMobileMenu);
+      }
+    });
+
+    // Mobile Menu Search Handler
+    const mobileMenuSearch = document.getElementById("mobile-menu-search");
+    const mobileMenuLoading = document.getElementById("mobile-menu-loading");
+    const mobileMenuResults = document.getElementById(
+      "mobile-menu-search-results"
+    );
+    let searchTimeout;
+
+    if (mobileMenuSearch && mobileMenuResults) {
+      // Handle Enter key
+      mobileMenuSearch.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          const target = e.target;
+          if (target instanceof HTMLInputElement) {
+            const query = target.value.trim();
+            if (query.length >= 2) {
+              window.location.href = `/search?q=${encodeURIComponent(query)}`;
+            }
+          }
+        }
+      });
+
+      // Handle Input for Live Search
+      mobileMenuSearch.addEventListener("input", (e) => {
+        const target = e.target;
+        if (!(target instanceof HTMLInputElement)) return;
+        const query = target.value.trim();
+
+        clearTimeout(searchTimeout);
+
+        if (query.length < 2) {
+          mobileMenuResults.innerHTML = "";
+          mobileMenuResults.classList.add("hidden");
+          return;
+        }
+
+        if (mobileMenuLoading) mobileMenuLoading.classList.remove("hidden");
+
+        searchTimeout = setTimeout(async () => {
+          try {
+            const response = await fetch(
+              `/api/search?q=${encodeURIComponent(query)}`
+            );
+            const data = await response.json();
+
+            if (mobileMenuLoading) mobileMenuLoading.classList.add("hidden");
+
+            if (data.success) {
+              displayMenuResults(data);
+            } else {
+              displayMenuError(data.message || "Pencarian gagal");
+            }
+          } catch (error) {
+            if (mobileMenuLoading) mobileMenuLoading.classList.add("hidden");
+            displayMenuError("Terjadi kesalahan saat mencari");
+            console.error("Mobile menu search error:", error);
+          }
+        }, 300);
+      });
+    }
+
+    function displayMenuResults(data) {
+      const { articles, pages, total } = data;
+      if (!mobileMenuResults) return;
+
+      if (total === 0) {
+        mobileMenuResults.innerHTML = `
+            <div class="text-center text-muted-foreground py-4">
+              <p>Tidak ada hasil ditemukan</p>
+            </div>
+          `;
+        mobileMenuResults.classList.remove("hidden");
+        return;
+      }
+
+      let html = "";
+
+      if (articles && articles.length > 0) {
+        html +=
+          '<div class="mb-4"><h3 class="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Artikel</h3><div class="space-y-2">';
+        articles.forEach((article) => {
+          const image = article.featured_image || "/images/default-article.jpg";
+          html += `
+              <a href="/article/${article.slug}" class="flex gap-3 p-2 rounded-lg hover:bg-muted transition-colors items-start">
+                <img class="w-12 h-12 rounded object-cover flex-shrink-0" src="${image}" alt="${article.title}" />
+                <div class="flex-1 min-w-0">
+                  <h4 class="font-semibold text-sm line-clamp-2 leading-tight">${article.title}</h4>
+                </div>
+              </a>
+            `;
+        });
+        html += "</div></div>";
+      }
+
+      if (pages && pages.length > 0) {
+        html +=
+          '<div class="mb-4"><h3 class="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Halaman</h3><div class="space-y-2">';
+        pages.forEach((page) => {
+          html += `
+              <a href="/${page.slug}" class="flex gap-3 p-2 rounded-lg hover:bg-muted transition-colors items-center">
+                <div class="w-8 h-8 bg-primary/10 rounded flex items-center justify-center flex-shrink-0">
+                  <svg class="w-4 h-4 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                  </svg>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <h4 class="font-semibold text-sm truncate">${page.title}</h4>
+                </div>
+              </a>
+            `;
+        });
+        html += "</div></div>";
+      }
+
+      const currentQuery = mobileMenuSearch ? mobileMenuSearch.value : "";
+      html += `
+          <div class="pt-2 border-t mt-2">
+            <a href="/search?q=${encodeURIComponent(currentQuery)}" class="block text-center py-2 px-4 bg-primary text-primary-foreground text-sm rounded-lg font-medium hover:bg-primary/90 transition-colors">
+              Lihat Semua Hasil (${total})
+            </a>
+          </div>
+        `;
+
+      mobileMenuResults.innerHTML = html;
+      mobileMenuResults.classList.remove("hidden");
+    }
+
+    function displayMenuError(message) {
+      if (mobileMenuResults) {
+        mobileMenuResults.innerHTML = `
+            <div class="p-4 text-center text-red-500 text-sm">
+              <p>${message}</p>
+            </div>
+          `;
+        mobileMenuResults.classList.remove("hidden");
+      }
+    }
+
+    // Close mobile menu on window resize to desktop
+    let resizeTimer;
+    window.addEventListener("resize", () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        if (window.innerWidth >= 1024) {
+          closeMobileMenu();
+        }
+      }, 250);
+    });
+  }
+</script>

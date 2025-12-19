@@ -1,0 +1,941 @@
+---
+import AdminLayout from "@/layouts/AdminLayout.astro";
+import Card from "@/components/ui/Card.astro";
+import CardContent from "@/components/ui/CardContent.astro";
+import Button from "@/components/ui/Button.astro";
+import {
+  SquarePen,
+  Trash2,
+  Search,
+  Filter,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
+  Upload,
+} from "@lucide/astro";
+import { getDB } from "@/lib/db";
+
+// Get query parameters
+const url = new URL(Astro.request.url);
+const currentPage = parseInt(url.searchParams.get("page") || "1");
+const searchQuery = url.searchParams.get("search") || "";
+const roleFilter = url.searchParams.get("role") || "";
+const sortBy = url.searchParams.get("sort") || "created_at";
+const sortOrder = url.searchParams.get("order") || "desc";
+
+const itemsPerPage = 10;
+const offset = (currentPage - 1) * itemsPerPage;
+
+const pool = await getDB();
+let users = [];
+let roles = [];
+let totalUsers = 0;
+let totalPages = 0;
+
+if (pool) {
+  try {
+    // Ensure column photo exists
+    try {
+      await pool.query("ALTER TABLE users ADD COLUMN photo TEXT");
+    } catch (err) {
+      // Ignore if exists
+    }
+
+    // Get all roles for dropdown
+    const [roleRows] = await pool.query(
+      "SELECT * FROM user_roles ORDER BY priority ASC"
+    );
+    roles = roleRows;
+
+    // Build WHERE clause
+    let whereClause = "WHERE 1=1";
+    const queryParams = [];
+
+    if (searchQuery) {
+      whereClause +=
+        " AND (u.username LIKE ? OR u.email LIKE ? OR u.fullname LIKE ?)";
+      const searchPattern = `%${searchQuery}%`;
+      queryParams.push(searchPattern, searchPattern, searchPattern);
+    }
+
+    if (roleFilter) {
+      whereClause += " AND u.role = ?";
+      queryParams.push(roleFilter);
+    }
+
+    // Valid sort columns mapping
+    const sortColumns = {
+      username: "u.username",
+      email: "u.email",
+      fullname: "u.fullname",
+      role: "role_name", // Sort by role name or slug? role_name is joined
+      created_at: "u.created_at",
+    };
+
+    const validSortBy = sortColumns[sortBy] || "u.created_at";
+    const validSortOrder = sortOrder === "asc" ? "ASC" : "DESC";
+
+    // Get total count
+    const countQuery = `
+      SELECT COUNT(*) as total 
+      FROM users u
+      LEFT JOIN user_roles r ON u.role = r.slug
+      ${whereClause}
+    `;
+    const [countRows] = await pool.query(countQuery, queryParams);
+    totalUsers = countRows[0].total;
+    totalPages = Math.ceil(totalUsers / itemsPerPage);
+
+    // Get users with pagination
+    const usersQuery = `
+      SELECT 
+        u.*,
+        r.name as role_name,
+        r.priority as role_priority
+      FROM users u
+      LEFT JOIN user_roles r ON u.role = r.slug
+      ${whereClause}
+      ORDER BY ${validSortBy} ${validSortOrder}
+      LIMIT ? OFFSET ?
+    `;
+
+    const [rows] = await pool.query(usersQuery, [
+      ...queryParams,
+      itemsPerPage,
+      offset,
+    ]);
+    users = rows;
+  } catch (e) {
+    console.error("Users fetch error:", e);
+  }
+}
+
+// Helper function to build URL with params
+function buildUrl(params) {
+  const newUrl = new URL(url.toString());
+  Object.entries(params).forEach(([key, value]) => {
+    if (value) {
+      newUrl.searchParams.set(key, value);
+    } else {
+      newUrl.searchParams.delete(key);
+    }
+  });
+  return newUrl.pathname + newUrl.search;
+}
+
+// Helper function to get sort icon
+function getSortState(column) {
+  if (sortBy !== column) return "none";
+  return sortOrder;
+}
+
+// Pagination Logic
+const paginationItems = [];
+if (totalPages >= 1) {
+  for (let i = 1; i <= totalPages; i++) {
+    if (
+      i === 1 ||
+      i === totalPages ||
+      (i >= currentPage - 1 && i <= currentPage + 1)
+    ) {
+      paginationItems.push({ type: "page", page: i });
+    } else if (
+      (i === currentPage - 2 && currentPage > 3) ||
+      (i === currentPage + 2 && currentPage < totalPages - 2)
+    ) {
+      paginationItems.push({ type: "ellipsis" });
+    }
+  }
+}
+---
+
+<AdminLayout title="Users">
+  <div class="flex justify-between items-center mb-6">
+    <div class="flex items-center gap-4">
+      <h1 class="text-3xl font-bold">Users</h1>
+      <button
+        id="delete-selected-btn"
+        class="hidden px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 transition-colors"
+      >
+        Delete Selected (<span id="selected-count">0</span>)
+      </button>
+    </div>
+    <Button id="add-user-btn">Add User</Button>
+  </div>
+
+  <!-- Search and Filter Section -->
+  <Card class="mb-6">
+    <CardContent class="p-4">
+      <form id="filter-form" class="flex flex-col md:flex-row gap-4">
+        <!-- Search Input -->
+        <div class="flex-1 relative">
+          <Search
+            class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"
+            size={20}
+          />
+          <input
+            type="text"
+            name="search"
+            id="search-input"
+            value={searchQuery}
+            placeholder="Search users by username, email, or name..."
+            class="w-full pl-10 pr-4 py-2 bg-background text-foreground border border-input rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
+          />
+        </div>
+
+        <!-- Role Filter -->
+        <div class="relative">
+          <Filter
+            class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"
+            size={20}
+          />
+          <select
+            name="role"
+            id="role-filter"
+            class="pl-10 pr-10 py-2 bg-background text-foreground border border-input rounded-md focus:ring-2 focus:ring-primary focus:border-transparent appearance-none min-w-[150px]"
+          >
+            <option value="" class="bg-background text-foreground"
+              >All Roles</option
+            >
+            {
+              roles.map((r) => (
+                <option
+                  value={r.slug}
+                  selected={roleFilter === r.slug}
+                  class="bg-background text-foreground"
+                >
+                  {r.name}
+                </option>
+              ))
+            }
+          </select>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex gap-2">
+          <button
+            type="submit"
+            class="px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors"
+          >
+            Apply
+          </button>
+          <a
+            href="/admin/users"
+            class="px-4 py-2 border border-input rounded-md hover:bg-accent hover:text-accent-foreground transition-colors"
+          >
+            Clear
+          </a>
+        </div>
+      </form>
+
+      <!-- Active Filters Display -->
+      {
+        (searchQuery || roleFilter) && (
+          <div class="mt-4 flex items-center gap-2 text-sm text-gray-600">
+            <span class="font-medium">Active Filters:</span>
+            {searchQuery && (
+              <span class="px-2 py-1 bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200 rounded">
+                Search: "{searchQuery}"
+              </span>
+            )}
+            {roleFilter && (
+              <span class="px-2 py-1 bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 rounded capitalize">
+                Role:{" "}
+                {roles.find((r) => r.slug === roleFilter)?.name || roleFilter}
+              </span>
+            )}
+            <span class="text-gray-500">({totalUsers} results)</span>
+          </div>
+        )
+      }
+    </CardContent>
+  </Card>
+
+  <Card>
+    <CardContent class="p-0">
+      <div class="relative w-full overflow-auto">
+        <table class="w-full caption-bottom text-sm">
+          <thead class="[&_tr]:border-b">
+            <tr
+              class="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted"
+            >
+              <th
+                class="h-12 px-4 text-left align-middle font-medium text-muted-foreground"
+              >
+                <input
+                  type="checkbox"
+                  id="select-all-checkbox"
+                  class="w-4 h-4 rounded border-input text-primary focus:ring-primary cursor-pointer bg-background"
+                />
+              </th>
+              <th
+                class="h-12 px-4 text-left align-middle font-medium text-muted-foreground"
+              >
+                Avatar
+              </th>
+              <th
+                class="h-12 px-4 text-left align-middle font-medium text-muted-foreground"
+              >
+                <a
+                  href={buildUrl({
+                    sort: "username",
+                    order: getSortState("username") === "asc" ? "desc" : "asc",
+                    search: searchQuery,
+                    role: roleFilter,
+                    page: "1",
+                  })}
+                  class="flex items-center gap-2 hover:text-primary cursor-pointer"
+                >
+                  Username
+                  {
+                    getSortState("username") === "asc" ? (
+                      <ArrowUp size={16} class="text-primary" />
+                    ) : getSortState("username") === "desc" ? (
+                      <ArrowDown size={16} class="text-primary" />
+                    ) : (
+                      <ArrowUpDown size={16} class="text-gray-400" />
+                    )
+                  }
+                </a>
+              </th>
+              <th
+                class="h-12 px-4 text-left align-middle font-medium text-muted-foreground"
+              >
+                <a
+                  href={buildUrl({
+                    sort: "email",
+                    order: getSortState("email") === "asc" ? "desc" : "asc",
+                    search: searchQuery,
+                    role: roleFilter,
+                    page: "1",
+                  })}
+                  class="flex items-center gap-2 hover:text-primary cursor-pointer"
+                >
+                  Email
+                  {
+                    getSortState("email") === "asc" ? (
+                      <ArrowUp size={16} class="text-primary" />
+                    ) : getSortState("email") === "desc" ? (
+                      <ArrowDown size={16} class="text-primary" />
+                    ) : (
+                      <ArrowUpDown size={16} class="text-gray-400" />
+                    )
+                  }
+                </a>
+              </th>
+              <th
+                class="h-12 px-4 text-left align-middle font-medium text-muted-foreground"
+              >
+                <a
+                  href={buildUrl({
+                    sort: "fullname",
+                    order: getSortState("fullname") === "asc" ? "desc" : "asc",
+                    search: searchQuery,
+                    role: roleFilter,
+                    page: "1",
+                  })}
+                  class="flex items-center gap-2 hover:text-primary cursor-pointer"
+                >
+                  Full Name
+                  {
+                    getSortState("fullname") === "asc" ? (
+                      <ArrowUp size={16} class="text-primary" />
+                    ) : getSortState("fullname") === "desc" ? (
+                      <ArrowDown size={16} class="text-primary" />
+                    ) : (
+                      <ArrowUpDown size={16} class="text-gray-400" />
+                    )
+                  }
+                </a>
+              </th>
+              <th
+                class="h-12 px-4 text-left align-middle font-medium text-muted-foreground"
+              >
+                <a
+                  href={buildUrl({
+                    sort: "role",
+                    order: getSortState("role") === "asc" ? "desc" : "asc",
+                    search: searchQuery,
+                    role: roleFilter,
+                    page: "1",
+                  })}
+                  class="flex items-center gap-2 hover:text-primary cursor-pointer"
+                >
+                  Role
+                  {
+                    getSortState("role") === "asc" ? (
+                      <ArrowUp size={16} class="text-primary" />
+                    ) : getSortState("role") === "desc" ? (
+                      <ArrowDown size={16} class="text-primary" />
+                    ) : (
+                      <ArrowUpDown size={16} class="text-gray-400" />
+                    )
+                  }
+                </a>
+              </th>
+              <th
+                class="h-12 px-4 text-left align-middle font-medium text-muted-foreground"
+              >
+                <a
+                  href={buildUrl({
+                    sort: "created_at",
+                    order:
+                      getSortState("created_at") === "asc" ? "desc" : "asc",
+                    search: searchQuery,
+                    role: roleFilter,
+                    page: "1",
+                  })}
+                  class="flex items-center gap-2 hover:text-primary cursor-pointer"
+                >
+                  Date
+                  {
+                    getSortState("created_at") === "asc" ? (
+                      <ArrowUp size={16} class="text-primary" />
+                    ) : getSortState("created_at") === "desc" ? (
+                      <ArrowDown size={16} class="text-primary" />
+                    ) : (
+                      <ArrowUpDown size={16} class="text-gray-400" />
+                    )
+                  }
+                </a>
+              </th>
+              <th
+                class="h-12 px-4 text-right align-middle font-medium text-muted-foreground"
+                >Actions</th
+              >
+            </tr>
+          </thead>
+          <tbody class="[&_tr:last-child]:border-0">
+            {
+              users.map((user) => (
+                <tr class="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted">
+                  <td class="p-4 align-middle">
+                    <input
+                      type="checkbox"
+                      class="user-checkbox w-4 h-4 rounded border-input text-primary focus:ring-primary cursor-pointer bg-background"
+                      data-id={user.id}
+                    />
+                  </td>
+                  <td class="p-4 align-middle">
+                    {user.photo ? (
+                      <img
+                        src={user.photo}
+                        alt={user.username}
+                        class="w-8 h-8 rounded-full object-cover border"
+                      />
+                    ) : (
+                      <div class="w-8 h-8 rounded-full bg-muted flex items-center justify-center text-xs font-bold">
+                        {(user.fullname || user.username)
+                          .charAt(0)
+                          .toUpperCase()}
+                      </div>
+                    )}
+                  </td>
+                  <td class="p-4 align-middle font-medium">{user.username}</td>
+                  <td class="p-4 align-middle">{user.email}</td>
+                  <td class="p-4 align-middle">{user.fullname || "-"}</td>
+                  <td class="p-4 align-middle">
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary/10 text-primary">
+                      {user.role_name || user.role}
+                    </span>
+                  </td>
+                  <td class="p-4 align-middle text-muted-foreground">
+                    {new Date(user.created_at).toLocaleDateString("id-ID", {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    })}
+                  </td>
+                  <td class="p-4 align-middle text-right space-x-2">
+                    <button
+                      class="edit-btn text-primary hover:underline"
+                      data-id={user.id}
+                      data-username={user.username}
+                      data-email={user.email}
+                      data-fullname={user.fullname}
+                      data-fullname={user.fullname}
+                      data-role={user.role}
+                      data-photo={user.photo}
+                      title="Edit User"
+                    >
+                      <SquarePen class="text-orange-500" size={16} />
+                    </button>
+                    <button
+                      class="delete-btn text-destructive hover:underline"
+                      data-id={user.id}
+                      data-username={user.username}
+                      title="Delete User"
+                    >
+                      <Trash2 class="text-red-500" size={16} />
+                    </button>
+                  </td>
+                </tr>
+              ))
+            }
+            {
+              users.length === 0 && (
+                <tr>
+                  <td
+                    colspan="7"
+                    class="text-center py-8 text-muted-foreground"
+                  >
+                    No users found matching your query
+                  </td>
+                </tr>
+              )
+            }
+          </tbody>
+        </table>
+      </div>
+    </CardContent>
+  </Card>
+
+  <!-- Pagination -->
+  <div
+    class="mt-6 flex flex-col sm:flex-row items-center justify-between gap-4"
+  >
+    <!-- Results Info -->
+    <div class="text-sm text-gray-600">
+      Showing {offset + 1} to {Math.min(offset + itemsPerPage, totalUsers)} of
+      {totalUsers} users
+    </div>
+
+    <!-- Pagination Controls -->
+    <div class="flex items-center gap-2">
+      <!-- Previous Button -->
+      <a
+        href={currentPage > 1
+          ? buildUrl({
+              search: searchQuery,
+              role: roleFilter,
+              sort: sortBy,
+              order: sortOrder,
+              page: (currentPage - 1).toString(),
+            })
+          : "#"}
+        class={`px-3 py-2 rounded-md border ${
+          currentPage > 1
+            ? "bg-background hover:bg-accent hover:text-accent-foreground text-foreground border-input"
+            : "bg-muted text-muted-foreground border-input cursor-not-allowed pointer-events-none opacity-50"
+        }`}
+        aria-disabled={currentPage <= 1}
+      >
+        Previous
+      </a>
+
+      <!-- Page Numbers -->
+      {
+        paginationItems.map((item) => {
+          if (item.type === "ellipsis") {
+            return <span class="px-2 text-gray-400">...</span>;
+          }
+
+          return (
+            <a
+              href={buildUrl({
+                search: searchQuery,
+                role: roleFilter,
+                sort: sortBy,
+                order: sortOrder,
+                page: item.page.toString(),
+              })}
+              class={`px-4 py-2 rounded-md border ${
+                currentPage === item.page
+                  ? "bg-primary text-primary-foreground border-primary"
+                  : "bg-background hover:bg-accent hover:text-accent-foreground text-foreground border-input"
+              }`}
+            >
+              {item.page}
+            </a>
+          );
+        })
+      }
+
+      <!-- Next Button -->
+      <a
+        href={currentPage < totalPages
+          ? buildUrl({
+              search: searchQuery,
+              role: roleFilter,
+              sort: sortBy,
+              order: sortOrder,
+              page: (currentPage + 1).toString(),
+            })
+          : "#"}
+        class={`px-3 py-2 rounded-md border ${
+          currentPage < totalPages
+            ? "bg-background hover:bg-accent hover:text-accent-foreground text-foreground border-input"
+            : "bg-muted text-muted-foreground border-input cursor-not-allowed pointer-events-none opacity-50"
+        }`}
+        aria-disabled={currentPage >= totalPages}
+      >
+        Next
+      </a>
+    </div>
+  </div>
+
+  <!-- Add/Edit User Modal -->
+  <div
+    id="user-modal"
+    class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50"
+  >
+    <div
+      class="bg-background rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto"
+    >
+      <h2 id="modal-title" class="text-2xl font-bold mb-4">Add User</h2>
+      <form id="user-form" class="space-y-4">
+        <input type="hidden" id="user-id" name="id" />
+
+        <div>
+          <label for="user-username" class="block text-sm font-medium mb-2"
+            >Username *</label
+          >
+          <input
+            type="text"
+            id="user-username"
+            name="username"
+            class="w-full px-3 py-2 border rounded-lg"
+            required
+          />
+        </div>
+
+        <div>
+          <label for="user-email" class="block text-sm font-medium mb-2"
+            >Email *</label
+          >
+          <input
+            type="email"
+            id="user-email"
+            name="email"
+            class="w-full px-3 py-2 border rounded-lg"
+            required
+          />
+        </div>
+
+        <div>
+          <label for="user-photo" class="block text-sm font-medium mb-2"
+            >Photo</label
+          >
+          <div class="flex gap-2">
+            <input
+              type="text"
+              id="user-photo"
+              name="photo"
+              class="flex-1 px-3 py-2 border rounded-lg"
+              placeholder="https://... or /uploads/..."
+            />
+            <input
+              type="file"
+              id="photo-upload"
+              accept="image/*"
+              class="hidden"
+            />
+            <button
+              type="button"
+              id="upload-btn"
+              class="px-3 py-2 border rounded-lg hover:bg-muted flex items-center justify-center transition-colors"
+              title="Upload Image"
+            >
+              <Upload size={18} class="text-muted-foreground" />
+            </button>
+          </div>
+          <p class="text-xs text-muted-foreground mt-1" id="upload-status">
+            Paste URL or upload image
+          </p>
+        </div>
+
+        <div>
+          <div>
+            <label for="user-fullname" class="block text-sm font-medium mb-2"
+              >Full Name</label
+            >
+            <input
+              type="text"
+              id="user-fullname"
+              name="fullname"
+              class="w-full px-3 py-2 border rounded-lg"
+            />
+          </div>
+
+          <div>
+            <label for="user-role" class="block text-sm font-medium mb-2"
+              >Role *</label
+            >
+            <select
+              id="user-role"
+              name="role"
+              class="w-full px-3 py-2 border rounded-lg"
+              required
+            >
+              {
+                roles.map((role) => (
+                  <option value={role.slug}>{role.name}</option>
+                ))
+              }
+            </select>
+          </div>
+
+          <div id="password-section">
+            <label for="user-password" class="block text-sm font-medium mb-2">
+              Password <span id="password-required">*</span>
+            </label>
+            <input
+              type="password"
+              id="user-password"
+              name="password"
+              class="w-full px-3 py-2 border rounded-lg"
+            />
+            <p class="text-xs text-muted-foreground mt-1" id="password-hint">
+              Minimum 8 characters
+            </p>
+          </div>
+
+          <div class="flex gap-2 justify-end">
+            <Button type="button" id="cancel-btn" variant="outline"
+              >Cancel</Button
+            >
+            <Button type="submit">Save</Button>
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <script define:vars={{ roles }}>
+      const modal = document.getElementById("user-modal");
+      const modalTitle = document.getElementById("modal-title");
+      const userForm = document.getElementById("user-form");
+      const addBtn = document.getElementById("add-user-btn");
+      const cancelBtn = document.getElementById("cancel-btn");
+      const passwordInput = document.getElementById("user-password");
+      const passwordRequired = document.getElementById("password-required");
+      const passwordHint = document.getElementById("password-hint");
+      const uploadBtn = document.getElementById("upload-btn");
+      const fileInput = document.getElementById("photo-upload");
+      const photoUrlInput = document.getElementById("user-photo");
+      const uploadStatus = document.getElementById("upload-status");
+
+      // File Upload Logic
+      uploadBtn?.addEventListener("click", () => fileInput.click());
+
+      fileInput?.addEventListener("change", async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const formData = new FormData();
+        formData.append("file", file);
+
+        // UI Loading state
+        const originalContent = uploadBtn.innerHTML;
+        uploadBtn.disabled = true;
+        uploadBtn.innerHTML = `<span class="animate-spin text-primary">⌛</span>`;
+        uploadStatus.textContent = "Uploading...";
+        uploadStatus.className = "text-xs text-blue-500 mt-1";
+
+        try {
+          const res = await fetch("/api/upload", {
+            method: "POST",
+            body: formData,
+          });
+          const data = await res.json();
+
+          if (res.ok) {
+            photoUrlInput.value = data.url;
+            uploadStatus.textContent = "Upload successful!";
+            uploadStatus.className = "text-xs text-green-600 mt-1";
+          } else {
+            throw new Error(data.error || "Upload failed");
+          }
+        } catch (err) {
+          console.error(err);
+          uploadStatus.textContent = "Error: " + err.message;
+          uploadStatus.className = "text-xs text-red-500 mt-1";
+          window.showToast("error", "Upload failed");
+        } finally {
+          uploadBtn.disabled = false;
+          uploadBtn.innerHTML = originalContent; // Restore icon
+          fileInput.value = ""; // Reset input
+        }
+      });
+
+      // Add user button logic
+      addBtn?.addEventListener("click", () => {
+        modalTitle.textContent = "Add User";
+        userForm?.reset();
+        document.getElementById("user-id").value = "";
+        passwordInput.required = true;
+        passwordRequired.style.display = "inline";
+        passwordHint.textContent = "Minimum 8 characters";
+        modal?.classList.remove("hidden");
+      });
+
+      // Handle Edit Buttons (delegated)
+      document.addEventListener("click", (e) => {
+        const target = e.target.closest(".edit-btn");
+        if (target) {
+          modalTitle.textContent = "Edit User";
+          document.getElementById("user-id").value = target.dataset.id || "";
+          document.getElementById("user-username").value =
+            target.dataset.username || "";
+          document.getElementById("user-email").value =
+            target.dataset.email || "";
+          document.getElementById("user-fullname").value =
+            target.dataset.fullname || "";
+          document.getElementById("user-photo").value =
+            target.dataset.photo || "";
+          document.getElementById("user-role").value =
+            target.dataset.role || "";
+          passwordInput.required = false;
+          passwordInput.value = "";
+          passwordRequired.style.display = "none";
+          passwordHint.textContent = "Leave blank to keep current password";
+          modal?.classList.remove("hidden");
+        }
+      });
+
+      // Cancel button
+      cancelBtn?.addEventListener("click", () => {
+        modal?.classList.add("hidden");
+      });
+
+      // Form submit
+      userForm?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const formData = new FormData(userForm);
+        const data = Object.fromEntries(formData.entries());
+        const id = data.id;
+
+        if (!id && (!data.password || data.password.length < 8)) {
+          window.showToast("error", "Password must be at least 8 characters");
+          return;
+        }
+        if (!data.password) {
+          delete data.password;
+        }
+
+        try {
+          const res = await fetch("/api/users", {
+            method: id ? "PUT" : "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(data),
+          });
+
+          if (!res.ok) {
+            const error = await res.json();
+            throw new Error(error.error || "Failed to save user");
+          }
+
+          window.showToast(
+            "success",
+            `User ${id ? "updated" : "created"} successfully`
+          );
+          setTimeout(() => location.reload(), 1000);
+        } catch (error) {
+          window.showToast("error", error.message);
+        }
+      });
+
+      // Delete Buttons (delegated)
+      document.addEventListener("click", async (e) => {
+        const target = e.target.closest(".delete-btn");
+        if (target) {
+          const id = target.dataset.id;
+          const username = target.dataset.username;
+
+          const confirmed = await window.showConfirm(
+            "Delete User?",
+            `Are you sure you want to delete "${username}"?`,
+            "warning"
+          );
+
+          if (confirmed) {
+            try {
+              const res = await fetch("/api/users", {
+                method: "DELETE",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ id }),
+              });
+
+              if (!res.ok) {
+                const error = await res.json();
+                throw new Error(error.error || "Failed to delete user");
+              }
+
+              window.showToast("success", "User deleted successfully");
+              setTimeout(() => location.reload(), 1000);
+            } catch (error) {
+              window.showToast("error", error.message);
+            }
+          }
+        }
+      });
+
+      // Bulk Actions Logic
+      const selectAllCheckbox = document.getElementById("select-all-checkbox");
+      const userCheckboxes = document.getElementsByClassName("user-checkbox");
+      const deleteSelectedBtn = document.getElementById("delete-selected-btn");
+      const selectedCountSpan = document.getElementById("selected-count");
+
+      function updateSelectedCount() {
+        const checked = document.querySelectorAll(".user-checkbox:checked");
+        selectedCountSpan.textContent = checked.length;
+        if (checked.length > 0) {
+          deleteSelectedBtn.classList.remove("hidden");
+        } else {
+          deleteSelectedBtn.classList.add("hidden");
+        }
+      }
+
+      if (selectAllCheckbox) {
+        selectAllCheckbox.addEventListener("change", (e) => {
+          Array.from(userCheckboxes).forEach((cb) => {
+            cb.checked = e.target.checked;
+          });
+          updateSelectedCount();
+        });
+      }
+
+      // Use delegation for dynamic checkboxes? No, they are static on page load mostly, but let's use delegation parent just in case or direct assignment
+      // Assuming no client navigation, direct assignment is fine on page load.
+      Array.from(userCheckboxes).forEach((cb) => {
+        cb.addEventListener("change", updateSelectedCount);
+      });
+
+      // Bulk Delete Action
+      deleteSelectedBtn?.addEventListener("click", async () => {
+        const checked = document.querySelectorAll(".user-checkbox:checked");
+        const ids = Array.from(checked).map((cb) => cb.dataset.id);
+
+        if (ids.length === 0) return;
+
+        const confirmed = await window.showConfirm(
+          "Bulk Delete",
+          `Delete ${ids.length} selected users?`,
+          "warning"
+        );
+        if (confirmed) {
+          let errors = 0;
+          // We don't have bulk API, so loop.
+          for (const id of ids) {
+            try {
+              const res = await fetch("/api/users", {
+                method: "DELETE",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ id }),
+              });
+              if (!res.ok) errors++;
+            } catch (e) {
+              errors++;
+            }
+          }
+
+          if (errors > 0) {
+            window.showToast("warning", `Completed with ${errors} errors.`);
+          } else {
+            window.showToast("success", "Users deleted successfully");
+          }
+          setTimeout(() => location.reload(), 1000);
+        }
+      });
+    </script>
+  </div>
+</AdminLayout>

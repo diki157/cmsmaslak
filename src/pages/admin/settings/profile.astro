@@ -1,0 +1,255 @@
+---
+import AdminLayout from "@/layouts/AdminLayout.astro";
+import Card from "@/components/ui/Card.astro";
+import CardHeader from "@/components/ui/CardHeader.astro";
+import CardTitle from "@/components/ui/CardTitle.astro";
+import CardContent from "@/components/ui/CardContent.astro";
+import Button from "@/components/ui/Button.astro";
+import Input from "@/components/ui/Input.astro";
+import Label from "@/components/ui/Label.astro";
+import PasswordInput from "@/components/ui/PasswordInput.astro";
+import { User, Mail, Lock, Shield } from "@lucide/astro";
+
+// Get current user from session
+const user = Astro.locals.user || null;
+
+if (!user) {
+  return Astro.redirect("/admin/login");
+}
+---
+
+<AdminLayout title="User Profile">
+  <div class="flex justify-between items-center mb-6">
+    <h1 class="text-3xl font-bold">User Profile</h1>
+  </div>
+
+  <div class="grid md:grid-cols-2 gap-6">
+    <!-- Profile Information -->
+    <Card>
+      <CardHeader>
+        <CardTitle>Profile Information</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <form id="profile-form" class="space-y-4">
+          <div class="space-y-2">
+            <Label htmlFor="username">
+              <div class="flex items-center gap-2">
+                <User class="w-4 h-4" />
+                Username
+              </div>
+            </Label>
+            <Input
+              id="username"
+              name="username"
+              value={user.username}
+              required
+            />
+          </div>
+
+          <div class="space-y-2">
+            <Label htmlFor="email">
+              <div class="flex items-center gap-2">
+                <Mail class="w-4 h-4" />
+                Email
+              </div>
+            </Label>
+            <Input
+              id="email"
+              name="email"
+              type="email"
+              value={user.email || ""}
+              required
+            />
+          </div>
+
+          <div class="space-y-2">
+            <Label htmlFor="fullname">
+              <div class="flex items-center gap-2">
+                <User class="w-4 h-4" />
+                Full Name
+              </div>
+            </Label>
+            <Input id="fullname" name="fullname" value={user.fullname || ""} />
+          </div>
+
+          <div class="space-y-2">
+            <Label htmlFor="role">
+              <div class="flex items-center gap-2">
+                <Shield class="w-4 h-4" />
+                Role
+              </div>
+            </Label>
+            <Input
+              id="role"
+              name="role"
+              value={user.role || "user"}
+              disabled
+              class="bg-muted cursor-not-allowed"
+            />
+            <p class="text-xs text-muted-foreground">
+              Contact administrator to change your role
+            </p>
+          </div>
+
+          <Button type="submit" class="w-full" id="update-profile-btn">
+            Update Profile
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
+
+    <!-- Change Password -->
+    <Card>
+      <CardHeader>
+        <CardTitle>Change Password</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <form id="password-form" class="space-y-4">
+          <div class="space-y-2">
+            <Label htmlFor="current_password">
+              <div class="flex items-center gap-2">
+                <Lock class="w-4 h-4" />
+                Current Password
+              </div>
+            </Label>
+            <PasswordInput
+              id="current_password"
+              name="current_password"
+              required
+              autocomplete="current-password"
+            />
+          </div>
+
+          <div class="space-y-2">
+            <Label htmlFor="new_password">
+              <div class="flex items-center gap-2">
+                <Lock class="w-4 h-4" />
+                New Password
+              </div>
+            </Label>
+            <PasswordInput
+              id="new_password"
+              name="new_password"
+              required
+              autocomplete="new-password"
+              minlength="8"
+            />
+            <p class="text-xs text-muted-foreground">Minimum 8 characters</p>
+          </div>
+
+          <div class="space-y-2">
+            <Label htmlFor="confirm_password">
+              <div class="flex items-center gap-2">
+                <Lock class="w-4 h-4" />
+                Confirm New Password
+              </div>
+            </Label>
+            <PasswordInput
+              id="confirm_password"
+              name="confirm_password"
+              required
+              autocomplete="new-password"
+              minlength="8"
+            />
+          </div>
+
+          <Button type="submit" class="w-full" id="change-password-btn">
+            Change Password
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
+  </div>
+
+  <script>
+    // Profile Update Form Handler
+    const profileForm = document.getElementById("profile-form");
+    const updateProfileBtn = document.getElementById("update-profile-btn");
+
+    profileForm?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!profileForm || !updateProfileBtn) return;
+
+      const formData = new FormData(profileForm as HTMLFormElement);
+      const data = Object.fromEntries(formData.entries());
+
+      updateProfileBtn.textContent = "Updating...";
+      (updateProfileBtn as HTMLButtonElement).disabled = true;
+
+      try {
+        const res = await fetch("/api/user/profile", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data),
+        });
+
+        const result = await res.json();
+
+        if (res.ok) {
+          window.showToast("success", "Profile updated successfully");
+        } else {
+          window.showToast(
+            "error",
+            result.message || "Failed to update profile"
+          );
+        }
+      } catch (err) {
+        console.error(err);
+        window.showToast("error", "Error updating profile");
+      } finally {
+        updateProfileBtn.textContent = "Update Profile";
+        (updateProfileBtn as HTMLButtonElement).disabled = false;
+      }
+    });
+
+    // Password Change Form Handler
+    const passwordForm = document.getElementById("password-form");
+    const changePasswordBtn = document.getElementById("change-password-btn");
+
+    passwordForm?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!passwordForm || !changePasswordBtn) return;
+
+      const formData = new FormData(passwordForm as HTMLFormElement);
+      const data = Object.fromEntries(formData.entries());
+
+      // Validate password match
+      if (data.new_password !== data.confirm_password) {
+        window.showToast("error", "New passwords do not match");
+        return;
+      }
+
+      changePasswordBtn.textContent = "Changing...";
+      (changePasswordBtn as HTMLButtonElement).disabled = true;
+
+      try {
+        const res = await fetch("/api/user/change-password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            current_password: data.current_password,
+            new_password: data.new_password,
+          }),
+        });
+
+        const result = await res.json();
+
+        if (res.ok) {
+          window.showToast("success", "Password changed successfully");
+          (passwordForm as HTMLFormElement).reset();
+        } else {
+          window.showToast(
+            "error",
+            result.message || "Failed to change password"
+          );
+        }
+      } catch (err) {
+        console.error(err);
+        window.showToast("error", "Error changing password");
+      } finally {
+        changePasswordBtn.textContent = "Change Password";
+        (changePasswordBtn as HTMLButtonElement).disabled = false;
+      }
+    });
+  </script>
+</AdminLayout>

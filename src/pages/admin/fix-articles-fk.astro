@@ -1,0 +1,187 @@
+---
+import { getDB } from "@/lib/db";
+
+const pool = await getDB();
+let message = "";
+let success = false;
+
+if (pool) {
+  try {
+    // First, get actual constraint names
+    const [constraints]: any = await pool.query(`
+      SELECT CONSTRAINT_NAME, REFERENCED_TABLE_NAME
+      FROM information_schema.KEY_COLUMN_USAGE
+      WHERE TABLE_NAME = 'articles' 
+        AND TABLE_SCHEMA = DATABASE()
+        AND REFERENCED_TABLE_NAME IN ('users', 'authors')
+        AND COLUMN_NAME IN ('author_id', 'published_by')
+    `);
+
+    message += "📋 Current Foreign Keys:\n";
+    constraints.forEach((c: any) => {
+      message += `  - ${c.CONSTRAINT_NAME} → ${c.REFERENCED_TABLE_NAME}\n`;
+    });
+    message += "\n";
+
+    // Drop existing constraints that reference 'users'
+    for (const constraint of constraints) {
+      if (constraint.REFERENCED_TABLE_NAME === "users") {
+        try {
+          await pool.query(
+            `ALTER TABLE articles DROP FOREIGN KEY ${constraint.CONSTRAINT_NAME}`
+          );
+          message += `✅ Dropped: ${constraint.CONSTRAINT_NAME}\n`;
+        } catch (e: any) {
+          message += `⚠️ Could not drop ${constraint.CONSTRAINT_NAME}: ${e.message}\n`;
+        }
+      }
+    }
+
+    // Check if authors table exists
+    const [tables]: any = await pool.query(`
+      SHOW TABLES LIKE 'authors'
+    `);
+
+    if (tables.length === 0) {
+      message += "\n❌ ERROR: 'authors' table does not exist!\n";
+      message += "Please create the authors table first.\n";
+      success = false;
+    } else {
+      // Add new foreign keys to authors table
+      try {
+        // Check if constraint already exists
+        const [existing]: any = await pool.query(`
+          SELECT CONSTRAINT_NAME 
+          FROM information_schema.KEY_COLUMN_USAGE
+          WHERE TABLE_NAME = 'articles' 
+            AND CONSTRAINT_NAME = 'articles_author_fk'
+            AND TABLE_SCHEMA = DATABASE()
+        `);
+
+        if (existing.length === 0) {
+          await pool.query(`
+            ALTER TABLE articles 
+            ADD CONSTRAINT articles_author_fk 
+            FOREIGN KEY (author_id) REFERENCES authors(id) ON DELETE SET NULL
+          `);
+          message += "\n✅ Added: articles_author_fk → authors.id\n";
+        } else {
+          message += "\n✓ articles_author_fk already exists\n";
+        }
+      } catch (e: any) {
+        message += `\n❌ Error adding author_fk: ${e.message}\n`;
+      }
+
+      try {
+        const [existing]: any = await pool.query(`
+          SELECT CONSTRAINT_NAME 
+          FROM information_schema.KEY_COLUMN_USAGE
+          WHERE TABLE_NAME = 'articles' 
+            AND CONSTRAINT_NAME = 'articles_publisher_fk'
+            AND TABLE_SCHEMA = DATABASE()
+        `);
+
+        if (existing.length === 0) {
+          await pool.query(`
+            ALTER TABLE articles 
+            ADD CONSTRAINT articles_publisher_fk 
+            FOREIGN KEY (published_by) REFERENCES authors(id) ON DELETE SET NULL
+          `);
+          message += "✅ Added: articles_publisher_fk → authors.id\n";
+        } else {
+          message += "✓ articles_publisher_fk already exists\n";
+        }
+      } catch (e: any) {
+        message += `❌ Error adding publisher_fk: ${e.message}\n`;
+      }
+
+      message +=
+        "\n🎉 SUCCESS! Foreign keys updated to reference 'authors' table!";
+      success = true;
+    }
+  } catch (error: any) {
+    message = `❌ Error: ${error.message}\n\nSQL State: ${error.sqlState}`;
+    success = false;
+  }
+}
+---
+
+<!doctype html>
+<html>
+  <head>
+    <title>Fix Articles Foreign Keys</title>
+    <style>
+      body {
+        font-family: "Courier New", monospace;
+        max-width: 900px;
+        margin: 50px auto;
+        padding: 20px;
+        background: #1a1a1a;
+        color: #fff;
+      }
+      .message {
+        padding: 20px;
+        border-radius: 8px;
+        white-space: pre-wrap;
+        font-size: 14px;
+        line-height: 1.6;
+      }
+      .success {
+        background: #1e3a1e;
+        color: #4ade80;
+        border: 2px solid #22c55e;
+      }
+      .error {
+        background: #3a1e1e;
+        color: #f87171;
+        border: 2px solid #ef4444;
+      }
+      a {
+        display: inline-block;
+        margin-top: 20px;
+        padding: 12px 24px;
+        background: #3b82f6;
+        color: white;
+        text-decoration: none;
+        border-radius: 6px;
+        transition: background 0.2s;
+      }
+      a:hover {
+        background: #2563eb;
+      }
+      .info {
+        background: #1e293b;
+        color: #38bdf8;
+        border: 2px solid #0ea5e9;
+        padding: 15px;
+        border-radius: 6px;
+        margin-bottom: 20px;
+      }
+      h1 {
+        color: #60a5fa;
+        margin-bottom: 30px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>🔧 Fix Articles Foreign Keys Migration (Smart)</h1>
+
+    <div class="info">
+      <strong>⚙️ Smart Migration:</strong><br /><br />
+      1. Detects actual constraint names automatically<br />
+      2. Drops old constraints safely<br />
+      3. Creates new constraints to 'authors' table<br />
+      4. Checks if constraints already exist (idempotent)<br />
+    </div>
+
+    <div class={success ? "message success" : "message error"}>
+      {message}
+    </div>
+
+    <a href="/admin/articles">← Back to Articles</a>
+    <a
+      href="/admin/articles/create"
+      style="background: #10b981; margin-left: 10px;">Create Article</a
+    >
+  </body>
+</html>

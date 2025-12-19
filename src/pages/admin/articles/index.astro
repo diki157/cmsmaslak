@@ -1,0 +1,716 @@
+---
+import AdminLayout from "@/layouts/AdminLayout.astro";
+import Card from "@/components/ui/Card.astro";
+import CardHeader from "@/components/ui/CardHeader.astro";
+import CardTitle from "@/components/ui/CardTitle.astro";
+import CardContent from "@/components/ui/CardContent.astro";
+import Button from "@/components/ui/Button.astro";
+import {
+  SquarePen,
+  Trash2,
+  Search,
+  Filter,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
+} from "@lucide/astro";
+import { getDB } from "@/lib/db";
+import { getSEOBadgeColor } from "@/lib/seo-helper";
+import type { Article } from "@/lib/types";
+
+// Get query parameters
+const url = new URL(Astro.request.url);
+const currentPage = parseInt(url.searchParams.get("page") || "1");
+const searchQuery = url.searchParams.get("search") || "";
+const statusFilter = url.searchParams.get("status") || "";
+const sortBy = url.searchParams.get("sort") || "created_at";
+const sortOrder = url.searchParams.get("order") || "desc";
+
+const itemsPerPage = 10;
+const offset = (currentPage - 1) * itemsPerPage;
+
+const pool = await getDB();
+let articles: Article[] = [];
+let totalArticles = 0;
+let totalPages = 0;
+
+if (pool) {
+  // Build WHERE clause
+  let whereClause = "WHERE 1=1";
+  const queryParams: any[] = [];
+
+  if (searchQuery) {
+    whereClause +=
+      " AND (articles.title LIKE ? OR articles.content LIKE ? OR categories.name LIKE ?)";
+    const searchPattern = `%${searchQuery}%`;
+    queryParams.push(searchPattern, searchPattern, searchPattern);
+  }
+
+  if (statusFilter) {
+    whereClause += " AND articles.status = ?";
+    queryParams.push(statusFilter);
+  }
+
+  // Valid sort columns mapping
+  const sortColumns: Record<string, string> = {
+    title: "articles.title",
+    category: "categories.name",
+    status: "articles.status",
+    created_at: "articles.created_at",
+    seo_score: "articles.seo_score",
+  };
+
+  const validSortBy = sortColumns[sortBy] || "articles.created_at";
+  const validSortOrder = sortOrder === "asc" ? "ASC" : "DESC";
+
+  // Get total count
+  const countQuery = `
+    SELECT COUNT(*) as total 
+    FROM articles 
+    LEFT JOIN categories ON articles.category_id = categories.id 
+    ${whereClause}
+  `;
+  const [countRows] = await pool.query(countQuery, queryParams);
+  totalArticles = (countRows as any)[0].total;
+  totalPages = Math.ceil(totalArticles / itemsPerPage);
+
+  // Get articles with pagination
+  const articlesQuery = `
+    SELECT articles.*, categories.name as category_name 
+    FROM articles 
+    LEFT JOIN categories ON articles.category_id = categories.id 
+    ${whereClause}
+    ORDER BY ${validSortBy} ${validSortOrder}
+    LIMIT ? OFFSET ?
+  `;
+
+  const [rows] = await pool.query(articlesQuery, [
+    ...queryParams,
+    itemsPerPage,
+    offset,
+  ]);
+  articles = rows as Article[];
+}
+
+// Helper function to build URL with params
+function buildUrl(params: Record<string, string>) {
+  const newUrl = new URL(url.toString());
+  Object.entries(params).forEach(([key, value]) => {
+    if (value) {
+      newUrl.searchParams.set(key, value);
+    } else {
+      newUrl.searchParams.delete(key);
+    }
+  });
+  return newUrl.pathname + newUrl.search;
+}
+
+// Helper function to get sort icon
+function getSortState(column: string) {
+  if (sortBy !== column) return "none";
+  return sortOrder;
+}
+
+// Pagination Logic
+const paginationItems = [];
+if (totalPages >= 1) {
+  for (let i = 1; i <= totalPages; i++) {
+    if (
+      i === 1 ||
+      i === totalPages ||
+      (i >= currentPage - 1 && i <= currentPage + 1)
+    ) {
+      paginationItems.push({ type: "page", page: i });
+    } else if (
+      (i === currentPage - 2 && currentPage > 3) ||
+      (i === currentPage + 2 && currentPage < totalPages - 2)
+    ) {
+      paginationItems.push({ type: "ellipsis" });
+    }
+  }
+} else {
+  // If no pages (0 results), show page 1 as disabled or just empty,
+  // but usually we want at least page 1 to show if we force pagination.
+  // However, if totalArticles is 0, maybe we just show empty state?
+  // Let's assume if 0 articles, totalPages is 0.
+  // If user wants pagination to show even for 0 items, we can force it.
+  // But usually "not more than 10 data" implies 1-10 items.
+  // Let's stick to totalPages >= 1. If 0 items, it might look weird to have "Page 1".
+  // Let's ensure at least 1 page item is generated if totalPages is 0 but we want to show structure?
+  // Actually, standard behavior for 0 items is often no pagination or just "Page 1" disabled.
+  // Let's stick to the loop for >= 1. If 0, paginationItems is empty.
+}
+---
+
+<AdminLayout title="Articles">
+  <div class="flex justify-between items-center mb-6">
+    <div class="flex items-center gap-4">
+      <h1 class="text-3xl font-bold">Articles</h1>
+      <button
+        id="delete-selected-btn"
+        class="hidden px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 transition-colors"
+      >
+        Delete Selected (<span id="selected-count">0</span>)
+      </button>
+    </div>
+    <a href="/admin/articles/create">
+      <Button>Create Article</Button>
+    </a>
+  </div>
+
+  <!-- Search and Filter Section -->
+  <Card class="mb-6">
+    <CardContent class="p-4">
+      <form id="filter-form" class="flex flex-col md:flex-row gap-4">
+        <!-- Search Input -->
+        <div class="flex-1 relative">
+          <Search
+            class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"
+            size={20}
+          />
+          <input
+            type="text"
+            name="search"
+            id="search-input"
+            value={searchQuery}
+            placeholder="Search articles by title, content, or category..."
+            class="w-full pl-10 pr-4 py-2 bg-background text-foreground border border-input rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
+          />
+        </div>
+
+        <!-- Status Filter -->
+        <div class="relative">
+          <Filter
+            class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"
+            size={20}
+          />
+          <select
+            name="status"
+            id="status-filter"
+            class="pl-10 pr-10 py-2 bg-background text-foreground border border-input rounded-md focus:ring-2 focus:ring-primary focus:border-transparent appearance-none min-w-[150px]"
+          >
+            <option value="" class="bg-background text-foreground"
+              >All Status</option
+            >
+            <option
+              value="draft"
+              selected={statusFilter === "draft"}
+              class="bg-background text-foreground">Draft</option
+            >
+            <option
+              value="published"
+              selected={statusFilter === "published"}
+              class="bg-background text-foreground">Published</option
+            >
+          </select>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex gap-2">
+          <button
+            type="submit"
+            class="px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors"
+          >
+            Apply Filters
+          </button>
+          <a
+            href="/admin/articles"
+            class="px-4 py-2 border border-input rounded-md hover:bg-accent hover:text-accent-foreground transition-colors"
+          >
+            Clear
+          </a>
+        </div>
+      </form>
+
+      <!-- Active Filters Display -->
+      {
+        (searchQuery || statusFilter) && (
+          <div class="mt-4 flex items-center gap-2 text-sm text-gray-600">
+            <span class="font-medium">Active Filters:</span>
+            {searchQuery && (
+              <span class="px-2 py-1 bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200 rounded">
+                Search: "{searchQuery}"
+              </span>
+            )}
+            {statusFilter && (
+              <span class="px-2 py-1 bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 rounded capitalize">
+                Status: {statusFilter}
+              </span>
+            )}
+            <span class="text-gray-500">({totalArticles} results)</span>
+          </div>
+        )
+      }
+    </CardContent>
+  </Card>
+
+  <Card>
+    <CardContent class="p-0">
+      <div class="relative w-full overflow-auto">
+        <table class="w-full caption-bottom text-sm">
+          <thead class="[&_tr]:border-b">
+            <tr
+              class="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted"
+            >
+              <th
+                class="h-12 px-4 text-left align-middle font-medium text-muted-foreground"
+              >
+                <input
+                  type="checkbox"
+                  id="select-all-checkbox"
+                  class="w-4 h-4 rounded border-input text-primary focus:ring-primary cursor-pointer bg-background"
+                />
+              </th>
+              <th
+                class="h-12 px-4 text-left align-middle font-medium text-muted-foreground"
+              >
+                <a
+                  href={buildUrl({
+                    sort: "title",
+                    order: getSortState("title") === "asc" ? "desc" : "asc",
+                    search: searchQuery,
+                    status: statusFilter,
+                    page: "1",
+                  })}
+                  class="flex items-center gap-2 hover:text-primary cursor-pointer"
+                >
+                  Title
+                  {
+                    getSortState("title") === "asc" ? (
+                      <ArrowUp size={16} class="text-primary" />
+                    ) : getSortState("title") === "desc" ? (
+                      <ArrowDown size={16} class="text-primary" />
+                    ) : (
+                      <ArrowUpDown size={16} class="text-gray-400" />
+                    )
+                  }
+                </a>
+              </th>
+              <th
+                class="h-12 px-4 text-left align-middle font-medium text-muted-foreground"
+              >
+                <a
+                  href={buildUrl({
+                    sort: "category",
+                    order: getSortState("category") === "asc" ? "desc" : "asc",
+                    search: searchQuery,
+                    status: statusFilter,
+                    page: "1",
+                  })}
+                  class="flex items-center gap-2 hover:text-primary cursor-pointer"
+                >
+                  Category
+                  {
+                    getSortState("category") === "asc" ? (
+                      <ArrowUp size={16} class="text-primary" />
+                    ) : getSortState("category") === "desc" ? (
+                      <ArrowDown size={16} class="text-primary" />
+                    ) : (
+                      <ArrowUpDown size={16} class="text-gray-400" />
+                    )
+                  }
+                </a>
+              </th>
+              <th
+                class="h-12 px-4 text-left align-middle font-medium text-muted-foreground"
+              >
+                <a
+                  href={buildUrl({
+                    sort: "status",
+                    order: getSortState("status") === "asc" ? "desc" : "asc",
+                    search: searchQuery,
+                    status: statusFilter,
+                    page: "1",
+                  })}
+                  class="flex items-center gap-2 hover:text-primary cursor-pointer"
+                >
+                  Status
+                  {
+                    getSortState("status") === "asc" ? (
+                      <ArrowUp size={16} class="text-primary" />
+                    ) : getSortState("status") === "desc" ? (
+                      <ArrowDown size={16} class="text-primary" />
+                    ) : (
+                      <ArrowUpDown size={16} class="text-gray-400" />
+                    )
+                  }
+                </a>
+              </th>
+              <th
+                class="h-12 px-4 text-left align-middle font-medium text-muted-foreground"
+              >
+                <a
+                  href={buildUrl({
+                    sort: "created_at",
+                    order:
+                      getSortState("created_at") === "asc" ? "desc" : "asc",
+                    search: searchQuery,
+                    status: statusFilter,
+                    page: "1",
+                  })}
+                  class="flex items-center gap-2 hover:text-primary cursor-pointer"
+                >
+                  Date
+                  {
+                    getSortState("created_at") === "asc" ? (
+                      <ArrowUp size={16} class="text-primary" />
+                    ) : getSortState("created_at") === "desc" ? (
+                      <ArrowDown size={16} class="text-primary" />
+                    ) : (
+                      <ArrowUpDown size={16} class="text-gray-400" />
+                    )
+                  }
+                </a>
+              </th>
+              <th
+                class="h-12 px-4 text-center align-middle font-medium text-muted-foreground"
+              >
+                <a
+                  href={buildUrl({
+                    sort: "seo_score",
+                    order: getSortState("seo_score") === "asc" ? "desc" : "asc",
+                    search: searchQuery,
+                    status: statusFilter,
+                    page: "1",
+                  })}
+                  class="flex items-center justify-center gap-2 hover:text-primary cursor-pointer"
+                >
+                  SEO Score
+                  {
+                    getSortState("seo_score") === "asc" ? (
+                      <ArrowUp size={16} class="text-primary" />
+                    ) : getSortState("seo_score") === "desc" ? (
+                      <ArrowDown size={16} class="text-primary" />
+                    ) : (
+                      <ArrowUpDown size={16} class="text-gray-400" />
+                    )
+                  }
+                </a>
+              </th>
+              <th
+                class="h-12 px-4 text-right align-middle font-medium text-muted-foreground"
+                >Actions</th
+              >
+            </tr>
+          </thead>
+          <tbody class="[&_tr:last-child]:border-0">
+            {
+              articles.map((article) => {
+                const seoScore = article.seo_score || 0;
+                const badgeColor = getSEOBadgeColor(seoScore);
+
+                return (
+                  <tr class="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted">
+                    <td class="p-4 align-middle">
+                      <input
+                        type="checkbox"
+                        class="article-checkbox w-4 h-4 rounded border-input text-primary focus:ring-primary cursor-pointer bg-background"
+                        data-id={article.id}
+                      />
+                    </td>
+                    <td class="p-4 align-middle font-medium">
+                      {article.title}
+                    </td>
+                    <td class="p-4 align-middle">
+                      {article.category_name || "-"}
+                    </td>
+                    <td class="p-4 align-middle">
+                      <span
+                        class={`px-2 py-1 rounded-full text-xs font-semibold capitalize ${
+                          article.status === "published"
+                            ? "bg-green-100 text-green-800 border border-green-200 dark:bg-green-800 dark:text-green-100 dark:border-green-700"
+                            : "bg-gray-100 text-gray-800 border border-gray-200 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600"
+                        }`}
+                      >
+                        {article.status}
+                      </span>
+                    </td>
+                    <td class="p-4 align-middle">
+                      {new Date(article.created_at).toLocaleDateString()}
+                    </td>
+                    <td class="p-4 align-middle text-center">
+                      <span
+                        class={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${badgeColor}`}
+                      >
+                        {seoScore >= 80 ? (
+                          <svg
+                            class="w-3 h-3"
+                            fill="currentColor"
+                            viewBox="0 0 20 20"
+                          >
+                            <path
+                              fill-rule="evenodd"
+                              d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                              clip-rule="evenodd"
+                            />
+                          </svg>
+                        ) : seoScore >= 50 ? (
+                          <svg
+                            class="w-3 h-3"
+                            fill="currentColor"
+                            viewBox="0 0 20 20"
+                          >
+                            <path
+                              fill-rule="evenodd"
+                              d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z"
+                              clip-rule="evenodd"
+                            />
+                          </svg>
+                        ) : (
+                          <svg
+                            class="w-3 h-3"
+                            fill="currentColor"
+                            viewBox="0 0 20 20"
+                          >
+                            <path
+                              fill-rule="evenodd"
+                              d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z"
+                              clip-rule="evenodd"
+                            />
+                          </svg>
+                        )}
+                        {seoScore}%
+                      </span>
+                    </td>
+                    <td class="p-4 flex items-center justify-center align-middle text-right space-x-2">
+                      <a
+                        href={`/admin/articles/edit/${article.id}`}
+                        class="text-primary hover:underline"
+                      >
+                        <SquarePen class="text-orange-500" size={16} />
+                      </a>
+                      <button
+                        class="text-destructive hover:underline delete-btn"
+                        data-id={article.id}
+                      >
+                        <Trash2 class="text-red-500" size={16} />
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })
+            }
+          </tbody>
+        </table>
+      </div>
+    </CardContent>
+  </Card>
+
+  <!-- Pagination -->
+  <div
+    class="mt-6 flex flex-col sm:flex-row items-center justify-between gap-4"
+  >
+    <!-- Results Info -->
+    <div class="text-sm text-gray-600">
+      Showing {offset + 1} to {Math.min(offset + itemsPerPage, totalArticles)} of
+      {totalArticles} articles
+    </div>
+
+    <!-- Pagination Controls -->
+    <div class="flex items-center gap-2">
+      <!-- Previous Button -->
+      <a
+        href={currentPage > 1
+          ? buildUrl({
+              search: searchQuery,
+              status: statusFilter,
+              sort: sortBy,
+              order: sortOrder,
+              page: (currentPage - 1).toString(),
+            })
+          : "#"}
+        class={`px-3 py-2 rounded-md border ${
+          currentPage > 1
+            ? "bg-background hover:bg-accent hover:text-accent-foreground text-foreground border-input"
+            : "bg-muted text-muted-foreground border-input cursor-not-allowed pointer-events-none opacity-50 dark:bg-gray-800 dark:border-gray-700"
+        }`}
+        aria-disabled={currentPage <= 1}
+      >
+        Previous
+      </a>
+
+      <!-- Page Numbers -->
+      {
+        paginationItems.map((item) => {
+          if (item.type === "ellipsis") {
+            return <span class="px-2 text-gray-400">...</span>;
+          }
+
+          return (
+            <a
+              href={buildUrl({
+                search: searchQuery,
+                status: statusFilter,
+                sort: sortBy,
+                order: sortOrder,
+                page: item.page.toString(),
+              })}
+              class={`px-4 py-2 rounded-md border ${
+                currentPage === item.page
+                  ? "bg-primary text-primary-foreground border-primary"
+                  : "bg-background hover:bg-accent hover:text-accent-foreground text-foreground border-input"
+              }`}
+            >
+              {item.page}
+            </a>
+          );
+        })
+      }
+
+      <!-- Next Button -->
+      <a
+        href={currentPage < totalPages
+          ? buildUrl({
+              search: searchQuery,
+              status: statusFilter,
+              sort: sortBy,
+              order: sortOrder,
+              page: (currentPage + 1).toString(),
+            })
+          : "#"}
+        class={`px-3 py-2 rounded-md border ${
+          currentPage < totalPages
+            ? "bg-background hover:bg-accent hover:text-accent-foreground text-foreground border-input"
+            : "bg-muted text-muted-foreground border-input cursor-not-allowed pointer-events-none opacity-50 dark:bg-gray-800 dark:border-gray-700"
+        }`}
+        aria-disabled={currentPage >= totalPages}
+      >
+        Next
+      </a>
+    </div>
+  </div>
+
+  <script>
+    // Individual delete functionality
+    document.querySelectorAll(".delete-btn").forEach((btn) => {
+      btn.addEventListener("click", async (e) => {
+        const result = await Swal.fire({
+          title: "Are you sure?",
+          text: "You won't be able to revert this!",
+          icon: "warning",
+          showCancelButton: true,
+          confirmButtonColor: "#3085d6",
+          cancelButtonColor: "#d33",
+          confirmButtonText: "Yes, delete it!",
+        });
+
+        if (result.isConfirmed) {
+          const id = e.target.closest(".delete-btn").dataset.id;
+          try {
+            const res = await fetch(`/api/articles?id=${id}`, {
+              method: "DELETE",
+            });
+            if (res.ok) {
+              window.showToast("success", "Article deleted");
+              setTimeout(() => window.location.reload(), 1000);
+            }
+          } catch (err) {
+            console.error(err);
+            window.showToast("error", "Error deleting article");
+          }
+        }
+      });
+    });
+
+    // Bulk delete functionality
+    const selectAllCheckbox = document.getElementById("select-all-checkbox");
+    const articleCheckboxes = document.querySelectorAll(".article-checkbox");
+    const deleteSelectedBtn = document.getElementById("delete-selected-btn");
+    const selectedCountSpan = document.getElementById("selected-count");
+
+    // Update selected count and button visibility
+    function updateSelectedCount() {
+      const checkedBoxes = document.querySelectorAll(
+        ".article-checkbox:checked"
+      );
+      const count = checkedBoxes.length;
+      selectedCountSpan.textContent = count;
+
+      if (count > 0) {
+        deleteSelectedBtn.classList.remove("hidden");
+      } else {
+        deleteSelectedBtn.classList.add("hidden");
+      }
+    }
+
+    // Select all checkbox handler
+    selectAllCheckbox.addEventListener("change", (e) => {
+      articleCheckboxes.forEach((checkbox) => {
+        checkbox.checked = e.target.checked;
+      });
+      updateSelectedCount();
+    });
+
+    // Individual checkbox handler
+    articleCheckboxes.forEach((checkbox) => {
+      checkbox.addEventListener("change", () => {
+        // Update select all checkbox state
+        const allChecked = Array.from(articleCheckboxes).every(
+          (cb) => cb.checked
+        );
+        const someChecked = Array.from(articleCheckboxes).some(
+          (cb) => cb.checked
+        );
+
+        selectAllCheckbox.checked = allChecked;
+        selectAllCheckbox.indeterminate = someChecked && !allChecked;
+
+        updateSelectedCount();
+      });
+    });
+
+    // Delete selected articles
+    deleteSelectedBtn.addEventListener("click", async () => {
+      const checkedBoxes = document.querySelectorAll(
+        ".article-checkbox:checked"
+      );
+      const ids = Array.from(checkedBoxes).map((cb) => cb.dataset.id);
+
+      if (ids.length === 0) {
+        window.showToast("warning", "No articles selected");
+        return;
+      }
+
+      const result = await Swal.fire({
+        title: "Delete Multiple Articles?",
+        html: `You are about to delete <strong>${ids.length}</strong> article(s).<br/>This action cannot be undone!`,
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonColor: "#dc2626",
+        cancelButtonColor: "#6b7280",
+        confirmButtonText: `Yes, delete ${ids.length} article(s)!`,
+        cancelButtonText: "Cancel",
+      });
+
+      if (result.isConfirmed) {
+        try {
+          const res = await fetch("/api/articles/bulk-delete", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ ids }),
+          });
+
+          if (res.ok) {
+            const data = await res.json();
+            window.showToast(
+              "success",
+              `Successfully deleted ${data.deletedCount} article(s)`
+            );
+            setTimeout(() => window.location.reload(), 1000);
+          } else {
+            const error = await res.json();
+            window.showToast(
+              "error",
+              error.message || "Error deleting articles"
+            );
+          }
+        } catch (err) {
+          console.error(err);
+          window.showToast("error", "Error deleting articles");
+        }
+      }
+    });
+  </script>
+</AdminLayout>

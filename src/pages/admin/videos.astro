@@ -1,0 +1,451 @@
+---
+import AdminLayout from "@/layouts/AdminLayout.astro";
+import Card from "@/components/ui/Card.astro";
+import CardHeader from "@/components/ui/CardHeader.astro";
+import CardTitle from "@/components/ui/CardTitle.astro";
+import CardContent from "@/components/ui/CardContent.astro";
+import Button from "@/components/ui/Button.astro";
+import Input from "@/components/ui/Input.astro";
+import { getDB } from "@/lib/db";
+
+const pool = await getDB();
+let videos = [];
+
+if (pool) {
+  const [rows] = await pool.query(
+    "SELECT * FROM videos ORDER BY created_at DESC"
+  );
+  videos = rows;
+}
+---
+
+<AdminLayout title="Videos">
+  <div class="flex justify-between items-center mb-6">
+    <h1 class="text-3xl font-bold">Video Links</h1>
+    <Button id="add-video-btn">Add Video</Button>
+  </div>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+    {
+      videos.map((video) => (
+        <Card
+          class="overflow-hidden group relative video-card"
+          data-video-id={video.id}
+        >
+          <div class="aspect-video relative bg-muted flex items-center justify-center">
+            {video.thumbnail_url ? (
+              <img
+                src={video.thumbnail_url}
+                alt={video.title}
+                class="object-cover w-full h-full"
+                onerror="this.style.display='none'"
+              />
+            ) : (
+              <div class="text-muted-foreground text-4xl">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="48"
+                  height="48"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <polygon points="5 3 19 12 5 21 5 3" />
+                </svg>
+              </div>
+            )}
+            <div class="absolute top-2 right-2 flex gap-2">
+              <button
+                class="bg-primary text-white px-2 py-1 rounded text-sm opacity-0 group-hover:opacity-100 transition-opacity edit-btn"
+                data-id={video.id}
+              >
+                Edit
+              </button>
+              <button
+                class="bg-destructive text-white px-2 py-1 rounded text-sm opacity-0 group-hover:opacity-100 transition-opacity delete-btn"
+                data-id={video.id}
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+          <div class="p-4">
+            <h3 class="font-semibold truncate mb-1">{video.title}</h3>
+            <p class="text-xs text-muted-foreground truncate mb-2">
+              {video.description}
+            </p>
+            <div class="flex items-center justify-between gap-2">
+              <span
+                class={`px-2 py-1 rounded text-xs ${
+                  video.platform === "youtube"
+                    ? "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
+                    : video.platform === "vimeo"
+                      ? "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200"
+                      : "bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200"
+                }`}
+              >
+                {video.platform}
+              </span>
+              
+              <!-- Toggle Switch for Status -->
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input 
+                  type="checkbox" 
+                  class="sr-only peer status-toggle" 
+                  data-id={video.id}
+                  checked={video.status === "active"}
+                />
+                <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-green-600"></div>
+                <span class="ms-2 text-xs font-medium text-gray-900 dark:text-gray-300">
+                  {video.status === "active" ? "Active" : "Inactive"}
+                </span>
+              </label>
+            </div>
+          </div>
+        </Card>
+      ))
+    }
+  </div>
+
+  <!-- Add/Edit Modal -->
+  <div
+    id="video-modal"
+    class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50"
+  >
+    <div
+      class="bg-background rounded-lg p-6 w-full max-w-2xl mx-4 max-h-[90vh] overflow-y-auto"
+    >
+      <div class="flex justify-between items-center mb-4">
+        <h2 id="modal-title" class="text-2xl font-bold">Add Video</h2>
+        <button
+          id="close-modal"
+          class="text-muted-foreground hover:text-foreground"
+        >
+          ✕
+        </button>
+      </div>
+
+      <form id="video-form" class="space-y-4">
+        <input type="hidden" id="video-id" />
+
+        <div>
+          <label class="block text-sm font-medium mb-2">Title *</label>
+          <Input id="video-title" required />
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium mb-2">Video URL *</label>
+          <Input
+            id="video-url"
+            type="url"
+            placeholder="https://www.youtube.com/watch?v=..."
+            required
+          />
+          <p class="text-xs text-muted-foreground mt-1">
+            Supports YouTube and Vimeo URLs
+          </p>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium mb-2">Description</label>
+          <textarea
+            id="video-description"
+            class="w-full px-3 py-2 border rounded-md bg-background text-foreground border-input focus:outline-none focus:ring-2 focus:ring-ring focus:border-input dark:bg-background dark:text-foreground dark:border-input"
+            rows="3"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium mb-2"
+            >Thumbnail URL (Optional)</label
+          >
+          <Input
+            id="video-thumbnail"
+            type="url"
+            placeholder="Auto-generated for YouTube"
+          />
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium mb-3">Status</label>
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input 
+              type="checkbox" 
+              id="video-status" 
+              class="sr-only peer" 
+              checked
+            />
+            <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-green-600"></div>
+            <span class="ms-3 text-sm font-medium text-gray-900 dark:text-gray-300" id="status-label">
+              Active
+            </span>
+          </label>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-4">
+          <button
+            type="button"
+            id="cancel-btn"
+            class="px-4 py-2 border rounded-md hover:bg-muted"
+          >
+            Cancel
+          </button>
+          <Button type="submit" id="submit-btn">Save Video</Button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const modal = document.getElementById("video-modal");
+    const modalTitle = document.getElementById("modal-title");
+    const videoForm = document.getElementById("video-form");
+    const addBtn = document.getElementById("add-video-btn");
+    const closeModalBtn = document.getElementById("close-modal");
+    const cancelBtn = document.getElementById("cancel-btn");
+
+    // Show modal for adding new video
+    addBtn.addEventListener("click", () => {
+      modalTitle.textContent = "Add Video";
+      videoForm.reset();
+      document.getElementById("video-id").value = "";
+      document.getElementById("video-status").checked = true;
+      document.getElementById("status-label").textContent = "Active";
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    });
+
+    // Close modal
+    const closeModal = () => {
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+      videoForm.reset();
+    };
+
+    closeModalBtn.addEventListener("click", closeModal);
+    cancelBtn.addEventListener("click", closeModal);
+
+    // Close modal when clicking outside
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) closeModal();
+    });
+
+    // Toggle status label in form
+    const formStatusToggle = document.getElementById("video-status");
+    const statusLabel = document.getElementById("status-label");
+    
+    formStatusToggle.addEventListener("change", (e) => {
+      statusLabel.textContent = e.target.checked ? "Active" : "Inactive";
+    });
+
+    // Quick toggle status on cards
+    document.querySelectorAll(".status-toggle").forEach((toggle) => {
+      toggle.addEventListener("change", async (e) => {
+        const id = e.target.dataset.id;
+        const newStatus = e.target.checked ? "active" : "inactive";
+        const label = e.target.nextElementSibling.nextElementSibling;
+
+        try {
+          // Fetch current video data first
+          const fetchRes = await fetch("/api/videos");
+          const videos = await fetchRes.json();
+          const video = videos.find((v) => v.id == id);
+
+          if (!video) {
+            throw new Error("Video not found");
+          }
+
+          // Update with complete data
+          const res = await fetch("/api/videos", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              id: id,
+              title: video.title,
+              video_url: video.video_url,
+              description: video.description || "",
+              thumbnail_url: video.thumbnail_url || "",
+              status: newStatus,
+            }),
+          });
+
+          if (res.ok) {
+            label.textContent = newStatus === "active" ? "Active" : "Inactive";
+            await Swal.fire({
+              title: "Updated!",
+              text: `Status changed to ${newStatus}`,
+              icon: "success",
+              timer: 1500,
+              showConfirmButton: false,
+            });
+          } else {
+            // Revert toggle if failed
+            e.target.checked = !e.target.checked;
+            await Swal.fire({
+              title: "Error!",
+              text: "Failed to update status",
+              icon: "error",
+            });
+          }
+        } catch (err) {
+          console.error(err);
+          e.target.checked = !e.target.checked;
+          await Swal.fire({
+            title: "Error!",
+            text: "Error updating status",
+            icon: "error",
+          });
+        }
+      });
+    });
+
+    // Edit video
+    document.querySelectorAll(".edit-btn").forEach((btn) => {
+      btn.addEventListener("click", async (e) => {
+        const id = e.target.dataset.id;
+
+        try {
+          const res = await fetch("/api/videos");
+          const videos = await res.json();
+          const video = videos.find((v) => v.id == id);
+
+          if (video) {
+            modalTitle.textContent = "Edit Video";
+            document.getElementById("video-id").value = video.id;
+            document.getElementById("video-title").value = video.title;
+            document.getElementById("video-url").value = video.video_url;
+            document.getElementById("video-description").value =
+              video.description || "";
+            document.getElementById("video-thumbnail").value =
+              video.thumbnail_url || "";
+            document.getElementById("video-status").checked = video.status === "active";
+            statusLabel.textContent = video.status === "active" ? "Active" : "Inactive";
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+          }
+        } catch (err) {
+          console.error(err);
+          await Swal.fire({
+            title: "Error!",
+            text: "Failed to load video data",
+            icon: "error",
+          });
+        }
+      });
+    });
+
+    // Delete video
+    document.querySelectorAll(".delete-btn").forEach((btn) => {
+      btn.addEventListener("click", async (e) => {
+        const id = e.target.dataset.id;
+
+        const result = await Swal.fire({
+          title: "Delete Video?",
+          text: "This action cannot be undone!",
+          icon: "warning",
+          showCancelButton: true,
+          confirmButtonColor: "#d33",
+          cancelButtonColor: "#3085d6",
+          confirmButtonText: "Yes, Delete!",
+          cancelButtonText: "Cancel",
+        });
+
+        if (!result.isConfirmed) return;
+
+        try {
+          const res = await fetch(`/api/videos/${id}`, {
+            method: "DELETE",
+          });
+
+          if (res.ok) {
+            await Swal.fire({
+              title: "Deleted!",
+              text: "Video has been deleted",
+              icon: "success",
+              timer: 1500,
+              showConfirmButton: false,
+            });
+            setTimeout(() => window.location.reload(), 1500);
+          } else {
+            const data = await res.json();
+            await Swal.fire({
+              title: "Error!",
+              text: data.error || "Failed to delete video",
+              icon: "error",
+            });
+          }
+        } catch (err) {
+          console.error(err);
+          await Swal.fire({
+            title: "Error!",
+            text: "Error deleting video",
+            icon: "error",
+          });
+        }
+      });
+    });
+
+    // Submit form
+    videoForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const videoId = document.getElementById("video-id").value;
+      const isEdit = !!videoId;
+
+      const data = {
+        title: document.getElementById("video-title").value,
+        video_url: document.getElementById("video-url").value,
+        description: document.getElementById("video-description").value,
+        thumbnail_url: document.getElementById("video-thumbnail").value,
+        status: document.getElementById("video-status").checked ? "active" : "inactive",
+      };
+
+      if (isEdit) {
+        data.id = videoId;
+      }
+
+      try {
+        const submitBtn = document.getElementById("submit-btn");
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Saving...";
+
+        const res = await fetch("/api/videos", {
+          method: isEdit ? "PUT" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data),
+        });
+
+        if (res.ok) {
+          await Swal.fire({
+            title: "Success!",
+            text: `Video ${isEdit ? "updated" : "added"} successfully`,
+            icon: "success",
+            timer: 1500,
+            showConfirmButton: false,
+          });
+          setTimeout(() => window.location.reload(), 1500);
+        } else {
+          const error = await res.json();
+          await Swal.fire({
+            title: "Error!",
+            text: error.error || "Failed to save video",
+            icon: "error",
+          });
+        }
+      } catch (err) {
+        console.error(err);
+        await Swal.fire({
+          title: "Error!",
+          text: "Error saving video",
+          icon: "error",
+        });
+      } finally {
+        const submitBtn = document.getElementById("submit-btn");
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Save Video";
+      }
+    });
+  </script>
+</AdminLayout>

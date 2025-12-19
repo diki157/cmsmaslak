@@ -1,0 +1,284 @@
+---
+import AdminLayout from "@/layouts/AdminLayout.astro";
+import Card from "@/components/ui/Card.astro";
+import CardHeader from "@/components/ui/CardHeader.astro";
+import CardTitle from "@/components/ui/CardTitle.astro";
+import CardContent from "@/components/ui/CardContent.astro";
+import Button from "@/components/ui/Button.astro";
+import Label from "@/components/ui/Label.astro";
+import Input from "@/components/ui/Input.astro";
+import Textarea from "@/components/ui/Textarea.astro";
+import { Plus, Trash2 } from "@lucide/astro";
+---
+
+<AdminLayout title="Create Author">
+  <div class="max-w-3xl mx-auto">
+    <div class="mb-6">
+      <h1 class="text-3xl font-bold">Add New Author</h1>
+      <p class="text-muted-foreground">Create a new writer/author profile</p>
+    </div>
+
+    <form id="author-form">
+      <Card>
+        <CardHeader>
+          <CardTitle>Author Information</CardTitle>
+        </CardHeader>
+        <CardContent class="space-y-4">
+          <div>
+            <Label htmlFor="name">Name *</Label>
+            <Input
+              type="text"
+              id="name"
+              name="name"
+              placeholder="Author name"
+              required
+            />
+          </div>
+
+          <div>
+            <Label htmlFor="email">Email</Label>
+            <Input
+              type="email"
+              id="email"
+              name="email"
+              placeholder="author@example.com"
+            />
+          </div>
+
+          <div>
+            <Label htmlFor="bio">Bio</Label>
+            <Textarea id="bio" name="bio" placeholder="biodata" rows={4} />
+          </div>
+
+          <div>
+            <Label htmlFor="photo-upload">Profile Photo</Label>
+            <Input type="file" id="photo-upload" accept="image/*" />
+            <p class="text-xs text-gray-500 mt-1">
+              Upload author's profile photo (max 5MB)
+            </p>
+          </div>
+
+          <div id="photo-preview" class="hidden">
+            <Label>Photo Preview</Label>
+            <img
+              id="photo-preview-img"
+              src=""
+              alt="Photo preview"
+              class="w-32 h-32 rounded-full object-cover border mt-2"
+            />
+          </div>
+
+          <!-- Social Media Links -->
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <Label>Social Media Links</Label>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                id="add-social-btn"
+              >
+                <Plus class="h-4 w-4 mr-1" />
+                Add Social
+              </Button>
+            </div>
+            <div id="social-links-container" class="space-y-3">
+              <!-- Social links will be added here -->
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <div class="flex gap-3 mt-6">
+        <Button type="submit">Create Author</Button>
+        <a href="/admin/authors">
+          <Button type="button" variant="outline">Cancel</Button>
+        </a>
+      </div>
+    </form>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script is:inline src="/scripts/utils.js"></script>
+  <script>
+    // Social media icons list
+    const socialIcons = [
+      { name: "Facebook", icon: "facebook" },
+      { name: "Twitter", icon: "twitter" },
+      { name: "Instagram", icon: "instagram" },
+      { name: "TikTok", icon: "tiktok" },
+      { name: "LinkedIn", icon: "linkedin" },
+      { name: "YouTube", icon: "youtube" },
+      { name: "GitHub", icon: "github" },
+      { name: "Website", icon: "globe" },
+      { name: "Email", icon: "mail" },
+      { name: "Phone", icon: "phone" },
+    ];
+
+    let socialCounter = 0;
+
+    // Function to create social media input row
+    function createSocialRow(icon = "", name = "", link = "") {
+      const id = socialCounter++;
+      const container = document.getElementById("social-links-container");
+
+      const row = document.createElement("div");
+      row.className = "flex gap-2 items-start social-row";
+      row.dataset.id = id;
+
+      row.innerHTML = `
+        <div class="flex-1 grid grid-cols-3 gap-2">
+          <select class="social-icon-select flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-id="${id}">
+            <option value="">Select Icon</option>
+            ${socialIcons
+              .map(
+                (s) =>
+                  `<option value="${s.icon}" ${icon === s.icon ? "selected" : ""}>${s.name}</option>`
+              )
+              .join("")}
+          </select>
+          <input 
+            type="text" 
+            placeholder="Name" 
+            value="${name}"
+            class="social-name flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" 
+            data-id="${id}"
+          />
+          <input 
+            type="url" 
+            placeholder="https://..." 
+            value="${link}"
+            class="social-link flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" 
+            data-id="${id}"
+          />
+        </div>
+        <button type="button" class="delete-social-btn inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-10 w-10 text-red-600" data-id="${id}">
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+          </svg>
+        </button>
+      `;
+
+      container.appendChild(row);
+
+      // Add delete event
+      row.querySelector(".delete-social-btn").addEventListener("click", () => {
+        row.remove();
+      });
+    }
+
+    // Add social button click
+    document.getElementById("add-social-btn").addEventListener("click", () => {
+      createSocialRow();
+    });
+
+    // Photo upload preview
+    const photoUpload = document.getElementById("photo-upload");
+    const photoPreview = document.getElementById("photo-preview");
+    const photoPreviewImg = document.getElementById("photo-preview-img");
+    let photoBase64 = "";
+
+    if (photoUpload) {
+      photoUpload.addEventListener("change", function (e) {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        if (!file.type.startsWith("image/")) {
+          Swal.fire({
+            icon: "error",
+            title: "Invalid File",
+            text: "Please select an image file",
+          });
+          return;
+        }
+
+        // Check file size (5MB)
+        if (file.size > 5 * 1024 * 1024) {
+          Swal.fire({
+            icon: "error",
+            title: "File Too Large",
+            text: "Image size must be less than 5MB",
+          });
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = function (e) {
+          photoBase64 = e.target.result;
+          photoPreviewImg.src = photoBase64;
+          photoPreview.classList.remove("hidden");
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // Form submission
+    document
+      .getElementById("author-form")
+      .addEventListener("submit", async (e) => {
+        e.preventDefault();
+
+        const formData = new FormData(e.target);
+
+        // Collect social links
+        const socialLinks = {};
+        document.querySelectorAll(".social-row").forEach((row) => {
+          const id = row.dataset.id;
+          const icon = row.querySelector(".social-icon-select").value;
+          const name = row.querySelector(".social-name").value;
+          const link = row.querySelector(".social-link").value;
+
+          if (icon && name && link) {
+            socialLinks[icon] = { name, link };
+          }
+        });
+
+        const data = {
+          name: formData.get("name"),
+          email: formData.get("email"),
+          bio: formData.get("bio"),
+          photo: photoBase64,
+          social_links: JSON.stringify(socialLinks),
+        };
+
+        try {
+          const response = await fetch("/api/authors", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify(data),
+          });
+
+          const result = await response.json();
+
+          if (response.ok) {
+            if (typeof window.showToast === "function") {
+              window.showToast("success", "Author created successfully!");
+            }
+            setTimeout(() => {
+              window.location.href = "/admin/authors";
+            }, 1000);
+          } else {
+            console.error("API Error:", result);
+            const errorMsg = result.error || "Failed to create author";
+            if (typeof window.showToast === "function") {
+              window.showToast("error", errorMsg);
+            } else {
+              alert("Error: " + errorMsg);
+            }
+          }
+        } catch (error) {
+          console.error("Submit error:", error);
+          if (typeof window.showToast === "function") {
+            window.showToast(
+              "error",
+              "Failed to create author: " + error.message
+            );
+          } else {
+            alert("Error: " + error.message);
+          }
+        }
+      });
+  </script>
+</AdminLayout>

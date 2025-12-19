@@ -1,0 +1,550 @@
+---
+import AdminLayout from "@/layouts/AdminLayout.astro";
+import Card from "@/components/ui/Card.astro";
+import CardHeader from "@/components/ui/CardHeader.astro";
+import CardTitle from "@/components/ui/CardTitle.astro";
+import CardContent from "@/components/ui/CardContent.astro";
+import CardFooter from "@/components/ui/CardFooter.astro";
+import Button from "@/components/ui/Button.astro";
+import Input from "@/components/ui/Input.astro";
+import Label from "@/components/ui/Label.astro";
+import { getDB } from "@/lib/db";
+import Textarea from "@/components/ui/Textarea.astro";
+
+const pool = await getDB();
+let settings: Record<string, any> = {};
+
+if (pool) {
+  const [rows]: any = await pool.query("SELECT * FROM settings");
+  rows.forEach((row: any) => {
+    settings[row.key_name] = row.value;
+  });
+  console.log("Settings loaded:", settings);
+}
+---
+
+<AdminLayout title="Settings">
+  <h1 class="text-3xl font-bold mb-6">Site Profile</h1>
+
+  <Card class="max-w-2xl">
+    <CardHeader>
+      <CardTitle>Site Identity & Theme</CardTitle>
+    </CardHeader>
+    <CardContent>
+      <form id="settings-form" class="space-y-4">
+        <!-- Site Title -->
+        <div class="space-y-2">
+          <Label htmlFor="site_title">Site Title</Label>
+          <Input
+            id="site_title"
+            name="site_title"
+            value={settings.site_title || ""}
+          />
+        </div>
+
+        <!-- Site Description -->
+        <div class="space-y-2">
+          <Label htmlFor="site_description">Site Description</Label>
+          <Textarea
+            id="site_description"
+            name="site_description"
+            value={settings.site_description || ""}
+          />
+        </div>
+
+        <!-- Site URL -->
+        <div class="space-y-2">
+          <Label htmlFor="site_url">Site URL</Label>
+          <Input
+            id="site_url"
+            name="site_url"
+            type="url"
+            placeholder="https://example.com"
+            value={settings.site_url || ""}
+          />
+        </div>
+
+        <!-- Logo Upload -->
+        <div class="space-y-2">
+          <Label htmlFor="logo_url">Site Logo</Label>
+          <div class="flex gap-2">
+            <Input
+              type="file"
+              id="logo_upload"
+              accept="image/*"
+              class="flex-1"
+            />
+            <Button type="button" variant="outline" id="clear-logo">
+              Clear
+            </Button>
+          </div>
+          <p class="text-xs text-muted-foreground">
+            Upload your site logo (max 5MB)
+          </p>
+
+          <!-- Hidden field to store base64 -->
+          <input
+            type="hidden"
+            id="logo_url"
+            name="logo_url"
+            value={settings.logo_url || ""}
+          />
+
+          <!-- Logo Preview -->
+          <div id="logo-preview" class={settings.logo_url ? "" : "hidden"}>
+            <Label>Current Logo</Label>
+            <img
+              id="logo-preview-img"
+              src={settings.logo_url || ""}
+              alt="Logo preview"
+              class="max-w-80 h-auto border rounded-md mt-2"
+            />
+          </div>
+        </div>
+
+        <!-- Primary Color -->
+        <div class="space-y-2">
+          <Label htmlFor="primary_color">Primary Color</Label>
+          <div class="flex gap-2 items-center">
+            <input
+              type="color"
+              id="primary_color_picker"
+              class="h-10 w-20 rounded-md border border-input cursor-pointer"
+            />
+            <Input
+              id="primary_color"
+              name="primary_color"
+              value={settings.primary_color || "221 83% 53%"}
+              readonly
+              class="flex-1"
+            />
+          </div>
+          <p class="text-xs text-muted-foreground">
+            Use the color picker to select a color
+          </p>
+        </div>
+
+        <!-- Social Media Section -->
+        <div class="space-y-4 pt-4 border-t">
+          <div class="flex items-center justify-between">
+            <Label>Social Media</Label>
+            <Button type="button" variant="outline" size="sm" id="add-social">
+              + Add Social Media
+            </Button>
+          </div>
+
+          <div id="social-media-container" class="space-y-3">
+            <!-- Social media items will be dynamically added here -->
+          </div>
+
+          <!-- Hidden field to store social media JSON -->
+          <input
+            type="hidden"
+            id="social_media"
+            name="social_media"
+            value={settings.social_media || "[]"}
+          />
+        </div>
+
+        <!-- Contact Information Section -->
+        <div class="space-y-4 pt-4 border-t">
+          <Label class="text-lg font-semibold">Contact Information</Label>
+
+          <!-- Contact Email -->
+          <div class="space-y-2">
+            <Label htmlFor="contact_email">Contact Email</Label>
+            <Input
+              id="contact_email"
+              name="contact_email"
+              type="email"
+              placeholder="info@example.com"
+              value={settings.contact_email || ""}
+            />
+          </div>
+
+          <!-- Contact Phone -->
+          <div class="space-y-2">
+            <Label htmlFor="contact_phone">Contact Phone</Label>
+            <Input
+              id="contact_phone"
+              name="contact_phone"
+              type="tel"
+              placeholder="+62 xxx xxxx xxxx"
+              value={settings.contact_phone || ""}
+            />
+          </div>
+
+          <!-- Contact Address -->
+          <div class="space-y-2">
+            <Label htmlFor="contact_address">Contact Address</Label>
+            <Textarea
+              id="contact_address"
+              name="contact_address"
+              placeholder="Enter your complete address"
+              value={settings.contact_address || ""}
+            />
+          </div>
+        </div>
+      </form>
+    </CardContent>
+    <CardFooter class="flex justify-end">
+      <Button type="submit" form="settings-form">Save Changes</Button>
+    </CardFooter>
+  </Card>
+
+  <script>
+    const form = document.getElementById("settings-form") as HTMLFormElement;
+    const socialMediaContainer = document.getElementById(
+      "social-media-container"
+    ) as HTMLElement;
+    const socialMediaInput = document.getElementById(
+      "social_media"
+    ) as HTMLInputElement;
+    const addSocialBtn = document.getElementById(
+      "add-social"
+    ) as HTMLButtonElement;
+
+    // Social media data
+    let socialMediaData: Array<{ name: string; url: string; icon: string }> =
+      [];
+
+    // Load existing social media data
+    try {
+      socialMediaData = JSON.parse(socialMediaInput?.value || "[]");
+    } catch (e) {
+      socialMediaData = [];
+    }
+
+    // Color picker functionality
+    const colorPicker = document.getElementById(
+      "primary_color_picker"
+    ) as HTMLInputElement;
+    const colorInput = document.getElementById(
+      "primary_color"
+    ) as HTMLInputElement;
+
+    // Helper functions for color conversion
+    function hslToHex(h: number, s: number, l: number): string {
+      l /= 100;
+      const a = (s * Math.min(l, 1 - l)) / 100;
+      const f = (n: number) => {
+        const k = (n + h / 30) % 12;
+        const color = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
+        return Math.round(255 * color)
+          .toString(16)
+          .padStart(2, "0");
+      };
+      return `#${f(0)}${f(8)}${f(4)}`;
+    }
+
+    function hexToHsl(hex: string): string {
+      const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+      if (!result) return "0 0% 0%";
+
+      let r = parseInt(result[1], 16) / 255;
+      let g = parseInt(result[2], 16) / 255;
+      let b = parseInt(result[3], 16) / 255;
+
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      let h = 0,
+        s,
+        l = (max + min) / 2;
+
+      if (max === min) {
+        h = s = 0;
+      } else {
+        const d = max - min;
+        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        switch (max) {
+          case r:
+            h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+            break;
+          case g:
+            h = ((b - r) / d + 2) / 6;
+            break;
+          case b:
+            h = ((r - g) / d + 4) / 6;
+            break;
+        }
+      }
+
+      const hue = Math.round(h * 360);
+      const sat = Math.round(s * 100);
+      const light = Math.round(l * 100);
+
+      return `${hue} ${sat}% ${light}%`;
+    }
+
+    // Initialize color picker from HSL value
+    function initColorPicker() {
+      if (!colorInput || !colorPicker) return;
+
+      const hslValue = colorInput.value || "221 83% 53%";
+      const parts = hslValue.match(/(\d+\.?\d*)\s+(\d+\.?\d*)%\s+(\d+\.?\d*)%/);
+      if (parts) {
+        const h = parseFloat(parts[1]);
+        const s = parseFloat(parts[2]);
+        const l = parseFloat(parts[3]);
+        colorPicker.value = hslToHex(h, s, l);
+      }
+    }
+
+    // Update HSL when color picker changes
+    if (colorPicker) {
+      colorPicker.addEventListener("input", (e) => {
+        if (!e.target) return;
+        const target = e.target as HTMLInputElement;
+        const hslValue = hexToHsl(target.value);
+        if (colorInput) colorInput.value = hslValue;
+      });
+    }
+
+    // Initialize on page load
+    initColorPicker();
+
+    // Logo upload functionality
+    const logoUpload = document.getElementById(
+      "logo_upload"
+    ) as HTMLInputElement;
+    const logoPreview = document.getElementById("logo-preview") as HTMLElement;
+    const logoPreviewImg = document.getElementById(
+      "logo-preview-img"
+    ) as HTMLImageElement;
+    const logoUrlInput = document.getElementById(
+      "logo_url"
+    ) as HTMLInputElement;
+    const clearLogoBtn = document.getElementById(
+      "clear-logo"
+    ) as HTMLButtonElement;
+
+    if (logoUpload) {
+      logoUpload.addEventListener("change", async function (e) {
+        const target = e.target as HTMLInputElement;
+        const file = target?.files?.[0];
+        if (!file) return;
+
+        // Validate file type
+        if (!file.type.startsWith("image/")) {
+          alert("Please select an image file");
+          logoUpload.value = "";
+          return;
+        }
+
+        // Validate file size (5MB)
+        if (file.size > 5 * 1024 * 1024) {
+          alert("Image size must be less than 5MB");
+          logoUpload.value = "";
+          return;
+        }
+
+        // Upload file to server
+        const formData = new FormData();
+        formData.append("logo", file);
+
+        try {
+          const response = await fetch("/api/upload-logo", {
+            method: "POST",
+            body: formData,
+          });
+
+          if (!response.ok) {
+            const error = await response.json();
+            alert(error.error || "Failed to upload logo");
+            logoUpload.value = "";
+            return;
+          }
+
+          const result = await response.json();
+
+          // Set the public URL (not base64!)
+          if (logoUrlInput) logoUrlInput.value = result.url;
+          if (logoPreviewImg) logoPreviewImg.src = result.url;
+          if (logoPreview) logoPreview.classList.remove("hidden");
+
+          console.log("Logo uploaded successfully:", result.url);
+        } catch (error) {
+          console.error("Upload error:", error);
+          alert("Failed to upload logo. Please try again.");
+          logoUpload.value = "";
+        }
+      });
+    }
+
+    // Clear logo button
+    if (clearLogoBtn) {
+      clearLogoBtn.addEventListener("click", function () {
+        if (logoUpload) logoUpload.value = "";
+        if (logoUrlInput) logoUrlInput.value = "";
+        if (logoPreviewImg) logoPreviewImg.src = "";
+        if (logoPreview) logoPreview.classList.add("hidden");
+      });
+    }
+
+    // Render social media items
+    function renderSocialMedia() {
+      if (!socialMediaContainer) return;
+      socialMediaContainer.innerHTML = "";
+
+      socialMediaData.forEach((item, index) => {
+        const itemDiv = document.createElement("div");
+        itemDiv.className =
+          "grid grid-cols-12 gap-2 items-end p-3 border rounded-lg";
+        itemDiv.innerHTML = `
+          <div class="col-span-4 space-y-1">
+            <label class="text-sm font-medium">Icon</label>
+            <select 
+              class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" 
+              data-index="${index}"
+              data-field="icon"
+            >
+              <option value="">Select Icon</option>
+              <option value="facebook" ${item.icon === "facebook" ? "selected" : ""}>Facebook</option>
+              <option value="twitter" ${item.icon === "twitter" ? "selected" : ""}>Twitter</option>
+              <option value="instagram" ${item.icon === "instagram" ? "selected" : ""}>Instagram</option>
+              <option value="tiktok" ${item.icon === "tiktok" ? "selected" : ""}>TikTok</option>
+              <option value="linkedin" ${item.icon === "linkedin" ? "selected" : ""}>LinkedIn</option>
+              <option value="youtube" ${item.icon === "youtube" ? "selected" : ""}>YouTube</option>
+              <option value="github" ${item.icon === "github" ? "selected" : ""}>GitHub</option>
+              <option value="globe" ${item.icon === "globe" ? "selected" : ""}>Website</option>
+              <option value="mail" ${item.icon === "mail" ? "selected" : ""}>Email</option>
+              <option value="phone" ${item.icon === "phone" ? "selected" : ""}>Phone</option>
+              <option value="telegram" ${item.icon === "telegram" ? "selected" : ""}>Telegram</option>
+              <option value="whatsapp" ${item.icon === "whatsapp" ? "selected" : ""}>WhatsApp</option>
+            </select>
+          </div>
+          <div class="col-span-3 space-y-1">
+            <label class="text-sm font-medium">Name</label>
+            <input 
+              type="text" 
+              class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" 
+              value="${item.name || ""}"
+              data-index="${index}"
+              data-field="name"
+            />
+          </div>
+          <div class="col-span-4 space-y-1">
+            <label class="text-sm font-medium">URL</label>
+            <input 
+              type="url" 
+              class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" 
+              value="${item.url || ""}"
+              data-index="${index}"
+              data-field="url"
+            />
+          </div>
+         
+          <div class="col-span-1">
+            <button 
+              type="button" 
+              class="inline-flex items-center justify-center rounded-md text-sm font-medium h-10 w-full bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              data-index="${index}"
+              data-action="remove"
+            >
+              ✕
+            </button>
+          </div>
+        `;
+        socialMediaContainer.appendChild(itemDiv);
+      });
+
+      // Add event listeners to inputs and selects
+      socialMediaContainer
+        .querySelectorAll("input[data-index], select[data-index]")
+        .forEach((element) => {
+          element.addEventListener("input", (e) => {
+            const target = e.target as HTMLInputElement;
+            const index = parseInt(target.dataset.index || "0");
+            const field = target.dataset
+              .field as keyof (typeof socialMediaData)[0];
+            if (socialMediaData[index]) {
+              socialMediaData[index][field] = target.value;
+            }
+            updateHiddenInput();
+          });
+          // Also listen for 'change' event for select elements
+          if (element.tagName === "SELECT") {
+            element.addEventListener("change", (e) => {
+              const target = e.target as HTMLSelectElement;
+              const index = parseInt(target.dataset.index || "0");
+              const field = target.dataset
+                .field as keyof (typeof socialMediaData)[0];
+              if (socialMediaData[index]) {
+                socialMediaData[index][field] = target.value;
+              }
+              updateHiddenInput();
+            });
+          }
+        });
+
+      // Add event listeners to remove buttons
+      socialMediaContainer
+        .querySelectorAll("button[data-action='remove']")
+        .forEach((btn) => {
+          btn.addEventListener("click", (e) => {
+            const target = e.target as HTMLButtonElement;
+            const index = parseInt(target.dataset.index || "0");
+            socialMediaData.splice(index, 1);
+            renderSocialMedia();
+            updateHiddenInput();
+          });
+        });
+    }
+
+    // Update hidden input
+    function updateHiddenInput() {
+      if (socialMediaInput) {
+        socialMediaInput.value = JSON.stringify(socialMediaData);
+      }
+    }
+
+    // Add new social media
+    if (addSocialBtn) {
+      addSocialBtn.addEventListener("click", () => {
+        socialMediaData.push({ name: "", url: "", icon: "" });
+        renderSocialMedia();
+        updateHiddenInput();
+      });
+    }
+
+    // Initial render
+    renderSocialMedia();
+
+    // Form submit
+    if (form) {
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const formData = new FormData(form);
+        const data = Object.fromEntries(formData.entries());
+
+        try {
+          const res = await fetch("/api/settings", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(data),
+          });
+          if (res.ok) {
+            if (typeof (window as any).showToast === "function") {
+              (window as any).showToast("success", "Settings saved!");
+            } else {
+              alert("Settings saved!");
+            }
+          } else {
+            if (typeof (window as any).showToast === "function") {
+              (window as any).showToast("error", "Failed to save settings");
+            } else {
+              alert("Failed to save settings");
+            }
+          }
+        } catch (err) {
+          console.error(err);
+          if (typeof (window as any).showToast === "function") {
+            (window as any).showToast("error", "Error saving settings");
+          } else {
+            alert("Error saving settings");
+          }
+        }
+      });
+    }
+  </script>
+</AdminLayout>

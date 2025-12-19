@@ -1,0 +1,96 @@
+---
+import "@/styles/global.css";
+import Sidebar from "@/components/admin/Sidebar.astro";
+import Breadcrumb from "@/components/admin/Breadcrumb.astro";
+
+import { getDB } from "@/lib/db";
+
+const { title } = Astro.props;
+
+// Auth Check handled by middleware
+
+// Get settings for favicon
+const pool = await getDB();
+let logoUrl = "/favicon.svg";
+
+if (pool) {
+  try {
+    const [rows] = await pool.query(
+      "SELECT value FROM settings WHERE key_name = 'logo_url'"
+    );
+    if (rows.length > 0 && rows[0].value) {
+      logoUrl = rows[0].value;
+    }
+  } catch (e) {
+    console.error("Error fetching logo:", e);
+  }
+}
+
+// Get user and permissions from context
+const user = Astro.locals.user;
+const permissions = Astro.locals.permissions || {};
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" type="image/x-icon" href={logoUrl} />
+    <link rel="apple-touch-icon" href={logoUrl} />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="generator" content={Astro.generator} />
+    <title>{title} - Admin</title>
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css"
+    />
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <!-- Inject User Data and Permissions -->
+    <script is:inline define:vars={{ user, permissions }}>
+      window.userData = user;
+      window.userPermissions = permissions;
+    </script>
+
+    <!-- Permission Utilities -->
+    <script is:inline src="/js/permissions.js"></script>
+  </head>
+  <body class="h-screen bg-background font-sans antialiased overflow-hidden">
+    <div class="flex h-full">
+      <Sidebar />
+      <div class="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+        <!-- Mobile Header with Hamburger -->
+        <header
+          class="lg:hidden sticky top-0 z-30 bg-card border-b px-4 sm:px-6 py-3 flex items-center justify-between flex-shrink-0"
+        >
+          <h1 class="text-lg sm:text-xl font-bold">CMS Maslak</h1>
+          <button
+            id="hamburger-menu"
+            class="p-2 hover:bg-muted rounded-lg transition-colors"
+            aria-label="Open menu"
+          >
+            <svg
+              class="w-6 h-6"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M4 6h16M4 12h16M4 18h16"></path>
+            </svg>
+          </button>
+        </header>
+
+        <!-- Main Content -->
+        <main class="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto">
+          <Breadcrumb />
+          <slot />
+        </main>
+      </div>
+    </div>
+    <script is:inline src="/scripts/utils.js"></script>
+    <slot name="scripts" />
+  </body>
+</html>

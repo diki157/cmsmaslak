@@ -1,0 +1,81 @@
+---
+import { getDB } from "@/lib/db";
+
+const pool = await getDB();
+let settings = [];
+
+if (pool) {
+  const [rows] = await pool.query("SELECT * FROM settings ORDER BY key_name");
+  settings = rows;
+}
+---
+
+<!doctype html>
+<html>
+  <head>
+    <title>Debug Settings</title>
+    <style>
+      body {
+        font-family: monospace;
+        padding: 20px;
+        background: #1a1a1a;
+        color: #fff;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 20px;
+      }
+      th,
+      td {
+        border: 1px solid #333;
+        padding: 10px;
+        text-align: left;
+      }
+      th {
+        background: #333;
+      }
+      tr:nth-child(even) {
+        background: #222;
+      }
+      .value {
+        max-width: 500px;
+        overflow-x: auto;
+        white-space: pre-wrap;
+        word-break: break-all;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Settings Table Debug</h1>
+    <p>Total rows: {settings.length}</p>
+
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Key Name</th>
+          <th>Value</th>
+          <th>Created At</th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          settings.map((row) => (
+            <tr>
+              <td>{row.id}</td>
+              <td>
+                <strong>{row.key_name}</strong>
+              </td>
+              <td class="value">{row.value || "<empty>"}</td>
+              <td>{new Date(row.created_at).toLocaleString()}</td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+
+    <br />
+    <a href="/admin/settings" style="color: #4CAF50;">← Back to Settings</a>
+  </body>
+</html>

@@ -1,0 +1,66 @@
+---
+import { getDB } from "@/lib/db";
+
+const pool = await getDB();
+let popularArticles = [];
+
+if (pool) {
+  const [articles] = await pool.query(`
+    SELECT articles.id, articles.title, articles.slug, articles.featured_image, 
+           categories.name as category_name, articles.created_at
+    FROM articles
+    LEFT JOIN categories ON articles.category_id = categories.id
+    WHERE articles.status = 'published'
+    ORDER BY articles.views DESC
+    LIMIT 5
+  `);
+  popularArticles = articles;
+}
+
+const formatDate = (dateString) => {
+  const options = { year: "numeric", month: "long", day: "numeric" };
+  return new Date(dateString).toLocaleDateString("id-ID", options);
+};
+---
+
+<div
+  class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border dark:border-gray-700 p-1"
+>
+  <h2
+    class="lg:text-xl text-md mb-3 font-bold border-l-4 border-primary pl-4 whitespace-nowrap"
+  >
+    Artikel Populer
+  </h2>
+  <div class="space-y-1">
+    {
+      popularArticles.map((article, index) => (
+        <a
+          href={`/article/${article.slug}`}
+          class="flex gap-4 group hover:bg-gray-50 dark:hover:bg-gray-700/50 rounded-lg  transition-colors"
+        >
+          <div class="flex-shrink-0 w-10 h-10 rounded-lg overflow-hidden bg-gray-200 dark:bg-gray-700">
+            {article.featured_image ? (
+              <img
+                src={article.featured_image}
+                alt={article.title}
+                class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+              />
+            ) : (
+              <div class="flex items-center justify-center h-full text-gray-400 text-xs">
+                No Image
+              </div>
+            )}
+          </div>
+          <div class="flex-1 min-w-0">
+            <h4 class="font-semibold text-xs line-clamp-2 text-gray-900 dark:text-gray-100 group-hover:text-[#5B5C9D] transition-colors     ">
+              {article.title}
+            </h4>
+            <p class="text-xs text-gray-500 dark:text-gray-400">
+              {formatDate(article.created_at)}
+            </p>
+          </div>
+        </a>
+      ))
+    }
+  </div>
+</div>

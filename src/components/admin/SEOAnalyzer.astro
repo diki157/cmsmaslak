@@ -1,0 +1,252 @@
+---
+const { title, description, keywords, content, slug } = Astro.props;
+---
+
+<div id="seo-analyzer" class="p-4 border rounded-lg bg-card">
+  <h3 class="font-semibold mb-3 flex items-center gap-2">
+    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+    </svg>
+    SEO Analysis
+  </h3>
+  
+  <!-- SEO Score -->
+  <div class="mb-4">
+    <div class="flex items-center justify-between mb-2">
+      <span class="text-sm font-medium">SEO Score</span>
+      <span id="seo-score" class="text-2xl font-bold">0%</span>
+    </div>
+    <div class="w-full bg-gray-200 rounded-full h-2">
+      <div id="seo-progress" class="bg-green-500 h-2 rounded-full transition-all" style="width: 0%"></div>
+    </div>
+  </div>
+
+  <!-- SEO Checks -->
+  <div id="seo-checks" class="space-y-2 text-sm">
+    <!-- Will be populated by JavaScript -->
+  </div>
+
+  <!-- Preview -->
+  <div class="mt-4 pt-4 border-t">
+    <h4 class="font-medium text-sm mb-2">Google Preview:</h4>
+    <div class="border rounded-lg p-3 bg-white">
+      <div id="preview-title" class="text-blue-600 text-lg hover:underline cursor-pointer line-clamp-1">
+        {title || 'Your Article Title'}
+      </div>
+      <div id="preview-url" class="text-green-700 text-sm">
+        yoursite.com/{slug || 'article-slug'}
+      </div>
+      <div id="preview-description" class="text-gray-600 text-sm mt-1 line-clamp-2">
+        {description || 'Your meta description will appear here. Make it compelling!'}
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function analyzeSEO() {
+    const titleInput = document.getElementById('title');
+    const descriptionInput = document.getElementById('description');
+    const keywordsInput = document.getElementById('keywords');
+    const slugInput = document.getElementById('slug');
+    
+    if (!titleInput || !descriptionInput) return;
+
+    const title = titleInput.value || '';
+    const description = descriptionInput.value || '';
+    const keywords = keywordsInput ? keywordsInput.value || '' : '';
+    const slug = slugInput ? slugInput.value || '' : '';
+    const content = window.quillEditor ? window.quillEditor.getText() : '';
+
+    const checks = [];
+    let score = 0;
+    const maxScore = 100;
+
+    // Title Length Check (50-60 chars optimal)
+    if (title.length >= 50 && title.length <= 60) {
+      checks.push({ status: 'good', text: `Title length is optimal (${title.length} characters)` });
+      score += 15;
+    } else if (title.length > 0 && title.length < 50) {
+      checks.push({ status: 'warning', text: `Title is too short (${title.length}/50 characters)` });
+      score += 8;
+    } else if (title.length > 60) {
+      checks.push({ status: 'warning', text: `Title is too long (${title.length}/60 characters)` });
+      score += 8;
+    } else {
+      checks.push({ status: 'error', text: 'Title is missing' });
+    }
+
+    // Description Length Check (120-160 chars optimal)
+    if (description.length >= 120 && description.length <= 160) {
+      checks.push({ status: 'good', text: `Meta description length is perfect (${description.length} characters)` });
+      score += 15;
+    } else if (description.length > 0 && description.length < 120) {
+      checks.push({ status: 'warning', text: `Meta description is too short (${description.length}/120 characters)` });
+      score += 8;
+    } else if (description.length > 160) {
+      checks.push({ status: 'warning', text: `Meta description is too long (${description.length}/160 characters)` });
+      score += 8;
+    } else {
+      checks.push({ status: 'error', text: 'Meta description is missing' });
+    }
+
+    // Keywords Check
+    if (keywords.length > 0) {
+      const keywordCount = keywords.split(',').filter(k => k.trim()).length;
+      if (keywordCount >= 3 && keywordCount <= 10) {
+        checks.push({ status: 'good', text: `Keywords added (${keywordCount} keywords)` });
+        score += 10;
+      } else if (keywordCount > 0) {
+        checks.push({ status: 'warning', text: `Consider 3-10 keywords (currently ${keywordCount})` });
+        score += 5;
+      }
+    } else {
+      checks.push({ status: 'error', text: 'No focus keywords defined' });
+    }
+
+    // Content Length Check (minimum 300 words)
+    const wordCount = content.trim().split(/\s+/).length;
+    if (wordCount >= 300) {
+      checks.push({ status: 'good', text: `Content has ${wordCount} words (good for SEO)` });
+      score += 15;
+    } else if (wordCount > 0) {
+      checks.push({ status: 'warning', text: `Content is short (${wordCount}/300 words minimum)` });
+      score += 7;
+    } else {
+      checks.push({ status: 'error', text: 'No content added' });
+    }
+
+    // Slug Check
+    if (slug.length > 0) {
+      if (slug.length <= 50 && /^[a-z0-9-]+$/.test(slug)) {
+        checks.push({ status: 'good', text: 'URL slug is SEO-friendly' });
+        score += 10;
+      } else {
+        checks.push({ status: 'warning', text: 'URL slug could be improved' });
+        score += 5;
+      }
+    } else {
+      checks.push({ status: 'error', text: 'URL slug is missing' });
+    }
+
+    // Keyword in Title
+    if (keywords && title) {
+      const firstKeyword = keywords.split(',')[0].trim().toLowerCase();
+      if (firstKeyword && title.toLowerCase().includes(firstKeyword)) {
+        checks.push({ status: 'good', text: 'Focus keyword found in title' });
+        score += 10;
+      } else {
+        checks.push({ status: 'warning', text: 'Focus keyword not in title' });
+      }
+    }
+
+    // Keyword in Description
+    if (keywords && description) {
+      const firstKeyword = keywords.split(',')[0].trim().toLowerCase();
+      if (firstKeyword && description.toLowerCase().includes(firstKeyword)) {
+        checks.push({ status: 'good', text: 'Focus keyword found in description' });
+        score += 10;
+      } else {
+        checks.push({ status: 'warning', text: 'Focus keyword not in description' });
+      }
+    }
+
+    // Content has images
+    const editorElement = document.querySelector('.ql-editor');
+    if (editorElement) {
+      const imageCount = editorElement.querySelectorAll('img').length;
+      if (imageCount > 0) {
+        checks.push({ status: 'good', text: `Content has ${imageCount} image(s)` });
+        score += 10;
+      } else {
+        checks.push({ status: 'warning', text: 'Consider adding images to content' });
+      }
+    }
+
+    // Readability - sentences
+    const sentences = content.split(/[.!?]+/).filter(s => s.trim().length > 0);
+    if (sentences.length >= 5) {
+      checks.push({ status: 'good', text: `Good readability (${sentences.length} sentences)` });
+      score += 5;
+    }
+
+    // Update UI
+    updateSEODisplay(score, checks);
+    updatePreview(title, description, slug);
+  }
+
+  function updateSEODisplay(score, checks) {
+    const scoreElement = document.getElementById('seo-score');
+    const progressElement = document.getElementById('seo-progress');
+    const checksElement = document.getElementById('seo-checks');
+
+    if (scoreElement) scoreElement.textContent = score + '%';
+    if (progressElement) {
+      progressElement.style.width = score + '%';
+      if (score >= 80) {
+        progressElement.className = 'bg-green-500 h-2 rounded-full transition-all';
+      } else if (score >= 50) {
+        progressElement.className = 'bg-yellow-500 h-2 rounded-full transition-all';
+      } else {
+        progressElement.className = 'bg-red-500 h-2 rounded-full transition-all';
+      }
+    }
+
+    if (checksElement) {
+      checksElement.innerHTML = checks.map(check => {
+        const icon = check.status === 'good' ? '✓' : check.status === 'warning' ? '⚠' : '✗';
+        const color = check.status === 'good' ? 'text-green-600' : check.status === 'warning' ? 'text-yellow-600' : 'text-red-600';
+        return `<div class="flex items-start gap-2 ${color}">
+          <span class="font-bold">${icon}</span>
+          <span>${check.text}</span>
+        </div>`;
+      }).join('');
+    }
+  }
+
+  function updatePreview(title, description, slug) {
+    const previewTitle = document.getElementById('preview-title');
+    const previewDesc = document.getElementById('preview-description');
+    const previewUrl = document.getElementById('preview-url');
+
+    if (previewTitle) previewTitle.textContent = title || 'Your Article Title';
+    if (previewDesc) previewDesc.textContent = description || 'Your meta description will appear here. Make it compelling!';
+    if (previewUrl) previewUrl.textContent = `yoursite.com/${slug || 'article-slug'}`;
+  }
+
+  // Run analysis on page load and on input
+  if (typeof window !== 'undefined') {
+    document.addEventListener('DOMContentLoaded', () => {
+      analyzeSEO();
+      
+      // Watch for changes
+      const inputs = ['title', 'description', 'keywords', 'slug'];
+      inputs.forEach(id => {
+        const element = document.getElementById(id);
+        if (element) {
+          element.addEventListener('input', analyzeSEO);
+        }
+      });
+
+      // Watch for Quill editor changes
+      if (window.quillEditor) {
+        window.quillEditor.on('text-change', analyzeSEO);
+      }
+    });
+  }
+</script>
+
+<style>
+  .line-clamp-1 {
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .line-clamp-2 {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+</style>

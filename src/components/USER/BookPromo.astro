@@ -1,0 +1,216 @@
+---
+import { getDB } from "@/lib/db";
+
+// Get active ads for homepage/article sidebar
+const pool = await getDB();
+let ads: any[] = [];
+
+if (pool) {
+  try {
+    const [rows]: any = await pool.query(`
+      SELECT * 
+      FROM ads 
+      WHERE status = 'active' 
+      AND home = 1 
+      ORDER BY created_at DESC
+    `);
+    ads = rows;
+  } catch (e) {
+    console.error("Error loading ads:", e);
+  }
+}
+---
+
+<div class="space-y-4">
+  <!-- Title Section - Same as homepage -->
+  <div class="items-center">
+    <h2
+      class="lg:text-xl text-md font-bold border-l-4 border-primary pl-4 whitespace-nowrap"
+    >
+      Rekomendasi Produk
+    </h2>
+    <div class="flex-1 border-b-2 border-gray-200"></div>
+    <div class="flex gap-2">
+      <button
+        id="sidebar-prev-slide"
+        class="p-2 rounded-full bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 transition-colors"
+      >
+        <svg
+          class="w-5 h-5"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M15 19l-7-7 7-7"></path>
+        </svg>
+      </button>
+      <button
+        id="sidebar-next-slide"
+        class="p-2 rounded-full bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 transition-colors"
+      >
+        <svg
+          class="w-5 h-5"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M9 5l7 7-7 7"></path>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Slider Container -->
+  <div class="relative overflow-hidden rounded-xl group">
+    <div
+      id="sidebar-slider-container"
+      class="flex transition-transform duration-500 ease-in-out"
+    >
+      {
+        ads.map((ad) => (
+          <div class="w-full  flex-shrink-0">
+            <div class="bg-white dark:bg-gray-950 dark:text-gray-400 overflow-hidden shadow-sm hover:shadow-lg transition-shadow">
+              <a
+                href={ad.link}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="block"
+              >
+                <img
+                  src={ad.image}
+                  alt={ad.name}
+                  class="w-full h-auto object-cover"
+                />
+              </a>
+            </div>
+          </div>
+        ))
+      }
+      {
+        ads.length === 0 && (
+          <div class="w-full flex-shrink-0 p-6 bg-white dark:bg-gray-950 rounded-xl text-center text-gray-500">
+            Belum ada produk rekomendasi.
+          </div>
+        )
+      }
+    </div>
+
+    <!-- Dot Indicators -->
+    <div id="sidebar-slider-dots" class="flex justify-center gap-2 mt-4"></div>
+  </div>
+</div>
+
+<script is:inline>
+  document.addEventListener("astro:page-load", () => {
+    initSidebarSlider();
+  });
+
+  // Fallback for initial load
+  if (document.readyState === "complete") {
+    initSidebarSlider();
+  } else {
+    document.addEventListener("DOMContentLoaded", initSidebarSlider);
+  }
+
+  function initSidebarSlider() {
+    const container = document.getElementById("sidebar-slider-container");
+    const prevBtn = document.getElementById("sidebar-prev-slide");
+    const nextBtn = document.getElementById("sidebar-next-slide");
+
+    if (!container || !prevBtn || !nextBtn) return;
+
+    const slides = container.children;
+    const totalSlides = slides.length;
+
+    if (totalSlides <= 1) {
+      prevBtn.style.display = "none";
+      nextBtn.style.display = "none";
+      return;
+    }
+
+    let currentIndex = 0;
+    let intervalId;
+
+    function updateSlider() {
+      container.style.transform = `translateX(-${currentIndex * 100}%)`;
+      updateDots();
+    }
+
+    function updateDots() {
+      const dots = document.querySelectorAll(".sidebar-slider-dot");
+      dots.forEach((dot, index) => {
+        if (index === currentIndex) {
+          dot.classList.add("bg-primary");
+          dot.classList.remove("bg-gray-300", "dark:bg-gray-600");
+        } else {
+          dot.classList.remove("bg-primary");
+          dot.classList.add("bg-gray-300", "dark:bg-gray-600");
+        }
+      });
+    }
+
+    function nextSlide() {
+      currentIndex = (currentIndex + 1) % totalSlides;
+      updateSlider();
+    }
+
+    function prevSlide() {
+      currentIndex = (currentIndex - 1 + totalSlides) % totalSlides;
+      updateSlider();
+    }
+
+    function startAutoPlay() {
+      stopAutoPlay();
+      intervalId = setInterval(nextSlide, 5000);
+    }
+
+    function stopAutoPlay() {
+      if (intervalId) clearInterval(intervalId);
+    }
+
+    // Event Listeners
+    nextBtn.onclick = () => {
+      nextSlide();
+      startAutoPlay();
+    };
+
+    prevBtn.onclick = () => {
+      prevSlide();
+      startAutoPlay();
+    };
+
+    // Pause on hover
+    container.addEventListener("mouseenter", stopAutoPlay);
+    container.addEventListener("mouseleave", startAutoPlay);
+
+    // Create dots
+    const dotsContainer = document.getElementById("sidebar-slider-dots");
+    if (dotsContainer) {
+      dotsContainer.innerHTML = "";
+      for (let i = 0; i < totalSlides; i++) {
+        const dot = document.createElement("button");
+        dot.className =
+          "sidebar-slider-dot w-2 h-2 rounded-full transition-all duration-300 hover:scale-125 " +
+          (i === 0 ? "bg-primary" : "bg-gray-300 dark:bg-gray-600");
+        dot.setAttribute("aria-label", `Go to slide ${i + 1}`);
+        dot.addEventListener("click", () => {
+          currentIndex = i;
+          updateSlider();
+          startAutoPlay();
+        });
+        dotsContainer.appendChild(dot);
+      }
+    }
+
+    // Start initial autoplay
+    startAutoPlay();
+  }
+</script>

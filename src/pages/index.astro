@@ -1,0 +1,1072 @@
+---
+import Card from "@/components/ui/Card.astro";
+import CardContent from "@/components/ui/CardContent.astro";
+import MainLayout from "@/layouts/MainLayout.astro";
+import { getDB } from "@/lib/db";
+import { Clock3Icon, UserIcon } from "@lucide/astro";
+
+const pool = await getDB();
+let featuredArticle = null;
+let newsArticles = [];
+let popularArticles = [];
+let categories = [];
+let categoriesWithArticles = [];
+let ads = [];
+let authors = [];
+let videos = [];
+
+if (pool) {
+  try {
+    // Get featured article
+    const [featured] = await pool.query(`
+            SELECT articles.*, 
+                   categories.name as category_name, 
+                   categories.slug as category_slug,
+                   authors.name as author_name
+            FROM articles 
+            LEFT JOIN categories ON articles.category_id = categories.id 
+            LEFT JOIN authors ON articles.author_id = authors.id
+            WHERE status = 'published' AND featured_image IS NOT NULL
+            ORDER BY COALESCE(articles.updated_at, articles.created_at) DESC LIMIT 1
+        `);
+    featuredArticle = featured[0];
+
+    // Get latest news
+    const [news] = await pool.query(
+      `
+            SELECT articles.*, categories.name as category_name, categories.slug as category_slug 
+            FROM articles 
+            LEFT JOIN categories ON articles.category_id = categories.id 
+            WHERE status = 'published'
+            ORDER BY COALESCE(articles.updated_at, articles.created_at) DESC LIMIT 5
+        `
+    );
+    newsArticles = news;
+
+    // Get popular articles
+    const [popular] = await pool.query(
+      `
+            SELECT articles.*, categories.name as category_name, categories.slug as category_slug 
+            FROM articles 
+            LEFT JOIN categories ON articles.category_id = categories.id 
+            WHERE status = 'published'
+            ORDER BY views DESC LIMIT 3
+        `
+    );
+    popularArticles = popular;
+
+    // Get categories
+    const [cats] = await pool.query(`SELECT * FROM categories ORDER BY name`);
+    categories = cats;
+
+    // Get articles for each category
+    categoriesWithArticles = await Promise.all(
+      categories.map(async (cat) => {
+        const [articles] = await pool.query(
+          `
+        SELECT articles.*, categories.name as category_name, categories.slug as category_slug 
+        FROM articles 
+        LEFT JOIN categories ON articles.category_id = categories.id 
+        WHERE status = 'published' AND category_id = ?
+        ORDER BY articles.created_at DESC LIMIT 6
+      `,
+          [cat.id]
+        );
+        return { ...cat, articles };
+      })
+    );
+    // Get home ads
+    const [homeAds] = await pool.query(
+      "SELECT * FROM ads WHERE status = 'active' AND home = 1 ORDER BY created_at DESC"
+    );
+    ads = homeAds;
+
+    // Get authors with article count
+    const [authorsData] = await pool.query(`
+      SELECT 
+        authors.*,
+        COUNT(articles.id) as article_count
+      FROM authors
+      LEFT JOIN articles ON articles.author_id = authors.id AND articles.status = 'published'
+      GROUP BY authors.id
+      ORDER BY article_count DESC, authors.name ASC
+      LIMIT 6
+    `);
+    authors = authorsData;
+
+    // Get active videos
+    const [videosData] = await pool.query(`
+      SELECT * FROM videos 
+      WHERE status = 'active' 
+      ORDER BY created_at DESC 
+      LIMIT 6
+    `);
+    videos = videosData;
+  } catch (e) {
+    console.error("Homepage Error:", e);
+    return Astro.redirect("/install");
+  }
+} else {
+  console.error("Homepage: No DB Pool");
+  return Astro.redirect("/install");
+}
+---
+
+<MainLayout>
+  <!-- Hero Section -->
+
+  <section class="w-full lg:pb-5 lg:px-0 px-5 bg-white dark:bg-gray-950">
+    <div class="mx-auto">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
+        <!-- Left Column: Image -->
+        <div class="relative">
+          {
+            featuredArticle && featuredArticle.featured_image ? (
+              <div class="relative z-10  overflow-hidden aspect-[4/3] shadow-lg">
+                <div />
+
+                <img
+                  src={featuredArticle.featured_image}
+                  alt={featuredArticle.title}
+                  data-fallback="No Image"
+                  class="w-full  h-full object-cover rounded-r-lg hover:scale-110 transition-transform duration-500"
+                />
+                <div class="bg-[#EDC056] my-20  border-[#EDC056] border-l-[10px] absolute inset-y-0 left-0" />
+              </div>
+            ) : (
+              <div class="relative z-10 rounded-2xl overflow-hidden aspect-[4/3] shadow-lg bg-gray-100 flex items-center justify-center">
+                <span class="text-gray-400">No Image</span>
+              </div>
+            )
+          }
+        </div>
+
+        <!-- Right Column: Content -->
+        <div class="px-5">
+          {
+            featuredArticle && (
+              <>
+                <div class="flex items-center gap-4 mb-6">
+                  <span class="bg-primary/10 text-primary px-4 py-1.5 rounded-full text-sm font-bold uppercase tracking-wider">
+                    {featuredArticle.category_name}
+                  </span>
+                </div>
+                <h1 class="text-lg md:text-lg lg:text-2xl font-bold text-gray-800 dark:text-gray-400 leading-tight mb-6">
+                  {featuredArticle.title}
+                </h1>
+                <p class="text-lg text-gray-600 dark:text-gray-400 leading-relaxed line-clamp-3">
+                  {featuredArticle.excerpt}
+                </p>
+                <p class="text-sm text-gray-500 dark:text-gray-400 mb-4 line-clamp-3">
+                  {featuredArticle.content_plain}
+                </p>
+                <div class="flex items-center gap-6">
+                  <a
+                    href={`/article/${featuredArticle.slug}`}
+                    class="inline-flex items-center gap-2 bg-primary hover:bg-yellow-700  text-white   px-8 py-4 rounded-xl font-bold transition-all hover:-translate-y-1 shadow-lg shadow-primary/30"
+                  >
+                    Baca Selengkapnya
+                    <svg
+                      class="w-5 h-5"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M17 8l4 4m0 0l-4 4m4-4H3"
+                      />
+                    </svg>
+                  </a>
+                </div>
+                <div class="flex  items-center gap-2 lg:pt-10  pt-5 ">
+                  <div class="flex  gap-1 items-center">
+                    <UserIcon class="size-4 text-gray-500 dark:text-gray-400 " />
+                    <span class="text-gray-500 dark:text-gray-400  lg:text-sm text-[8px]">
+                      {featuredArticle.author_name || "Unknown"}
+                    </span>
+                  </div>
+                  <Clock3Icon class="size-4 text-gray-500 dark:text-gray-400 " />
+                  <span class="text-gray-500 dark:text-gray-400  lg:text-sm text-[8px]">
+                    {new Date(featuredArticle.created_at).toLocaleDateString(
+                      "id-ID",
+                      {
+                        day: "numeric",
+                        month: "long",
+                        year: "numeric",
+                      }
+                    )}
+                  </span>
+                </div>
+              </>
+            )
+          }
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="max-w-[1440px] lg:px-0 px-5 w-full mx-auto">
+    <!-- Category Pills -->
+    <section class="lg:py-4 py-2">
+      <div class="flex items-center gap-3 overflow-x-auto pb-4">
+        <a
+          href="/"
+          class="px-6 py-2 rounded-full bg-primary text-white font-medium whitespace-nowrap"
+        >
+          Semua
+        </a>
+        {
+          categories.map((cat) => (
+            <a
+              href={`/category/${cat.slug}`}
+              class="px-6 py-2 rounded-full border border-gray-300 hover:border-primary hover:text-primary transition-colors font-medium whitespace-nowrap"
+            >
+              {cat.name}
+            </a>
+          ))
+        }
+      </div>
+    </section>
+
+    <!-- Featured News Grid (3 columns) -->
+    <section class="mb-24">
+      <div class="flex items-center gap-4 mb-8">
+        <h2
+          class="text-3xl font-bold border-l-4 border-primary pl-4 whitespace-nowrap"
+        >
+          Berita Populer
+        </h2>
+        <div class="flex-1 border-b-2 border-gray-200"></div>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {
+          popularArticles.map((article) => (
+            <article class="group bg-white dark:bg-gray-950 dark:text-gray-400 rounded-xl overflow-hidden shadow-sm hover:shadow-xl transition-all">
+              <div class="aspect-[16/10] overflow-hidden relative">
+                {article.featured_image ? (
+                  <img
+                    src={article.featured_image}
+                    alt={article.title}
+                    data-fallback="No Image"
+                    class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  />
+                ) : (
+                  <div class="w-full h-full bg-gray-200 dark:bg-gray-950 dark:text-gray-400  flex items-center justify-center text-gray-400">
+                    No Image
+                  </div>
+                )}
+                <span class="absolute top-4 left-4 bg-primary text-white px-3 py-1 rounded-full text-xs font-semibold">
+                  {article.category_name}
+                </span>
+              </div>
+              <div class="p-6">
+                <div class="text-xs text-gray-500 mb-2">
+                  {new Date(article.created_at).toLocaleDateString("id-ID", {
+                    day: "numeric",
+                    month: "long",
+                    year: "numeric",
+                  })}
+                </div>
+                <h3 class="lg:text-lg  font-bold mb-3 line-clamp-2 group-hover:text-primary transition-colors">
+                  <a href={`/article/${article.slug}`}>{article.title}</a>
+                </h3>
+                <p class="text-gray-600 text-sm line-clamp-3 mb-4">
+                  {article.excerpt}
+                </p>
+                <a
+                  href={`/article/${article.slug}`}
+                  class="text-primary font-semibold text-sm inline-flex items-center gap-1 hover:gap-2 transition-all"
+                >
+                  Baca Artikel
+                  <svg
+                    class="w-4 h-4"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M9 5l7 7-7 7"
+                    />
+                  </svg>
+                </a>
+              </div>
+            </article>
+          ))
+        }
+      </div>
+    </section>
+
+    <!-- Latest Articles List -->
+    <div class="lg:mb-4 mb-3 lg:flex lg:gap-8 gap-2">
+      <section class="lg:mb-4 w-full mb-3">
+        <div class="flex items-center gap-4 mb-8">
+          <h2
+            class="lg:text-2xl text-lg font-bold border-l-4 border-primary pl-4 whitespace-nowrap"
+          >
+            Artikel Terbaru
+          </h2>
+          <div class="flex-1 border-b-2 border-gray-200"></div>
+          <a
+            href="/articles"
+            class="text-primary font-semibold hover:underline whitespace-nowrap"
+            >Lihat Semua →</a
+          >
+        </div>
+        <div class="lg:space-y-6 space-y-2">
+          {
+            newsArticles.map((article) => (
+              <article class="flex   gap-2 bg-white dark:bg-gray-950 dark:text-gray-400 lg:p-4 p-2 rounded-xl shadow-sm hover:shadow-lg transition-shadow group">
+                {article.featured_image && (
+                  <div class="lg:w-40 lg:h-24 h-20 flex-shrink-0 overflow-hidden lg:rounded-lg">
+                    <img
+                      src={article.featured_image}
+                      alt={article.title}
+                      data-fallback="No Image"
+                      class="lg:w-40 w-24 h-20 lg:h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                  </div>
+                )}
+                <div class="flex-1 lg:w-full">
+                  <div class="flex items-center gap-3 mb-2">
+                    <span class="text-xs font-semibold text-primary bg-primary/10 px-3 py-1 rounded-full">
+                      {article.category_name}
+                    </span>
+                    <span class="text-xs text-gray-500">
+                      {new Date(
+                        article.updated_at || article.created_at
+                      ).toLocaleDateString("id-ID", {
+                        day: "numeric",
+                        month: "long",
+                        year: "numeric",
+                      })}
+                    </span>
+                  </div>
+                  <h3 class="lg:text-[18px] text-md font-bold mb-2 line-clamp-2 group-hover:text-primary transition-colors">
+                    <a href={`/article/${article.slug}`}>{article.title}</a>
+                  </h3>
+                  <p class="text-gray-600 text-sm line-clamp-2">
+                    {article.excerpt}
+                  </p>
+                </div>
+              </article>
+            ))
+          }
+        </div>
+      </section>
+
+      <section class="lg:mb-4 mb-3 lg:w-[50%] space-y-5 w-full">
+        <div class="flex items-center gap-4 mb-4">
+          <h2
+            class="lg:text-xl text-md font-bold border-l-4 border-primary pl-4 whitespace-nowrap"
+          >
+            Rekomendasi Produk
+          </h2>
+          <div class="flex-1 border-b-2 border-gray-200"></div>
+          <div class="flex gap-2">
+            <button
+              id="prev-slide"
+              class="p-2 rounded-full bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 transition-colors"
+            >
+              <svg
+                class="w-5 h-5"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  d="M15 19l-7-7 7-7"></path>
+              </svg>
+            </button>
+            <button
+              id="next-slide"
+              class="p-2 rounded-full bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 transition-colors"
+            >
+              <svg
+                class="w-5 h-5"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  d="M9 5l7 7-7 7"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="relative overflow-hidden rounded-xl group">
+          <div
+            id="slider-container"
+            class="flex transition-transform duration-500 ease-in-out"
+          >
+            {
+              ads.map((ad) => (
+                <div class="w-full flex-shrink-0">
+                  <div class="bg-white dark:bg-gray-950 dark:text-gray-400 overflow-hidden shadow-sm hover:shadow-lg transition-shadow">
+                    <a
+                      href={ad.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="block"
+                    >
+                      <img
+                        src={ad.image}
+                        alt={ad.name}
+                        data-fallback="No Image"
+                        class="w-full h-auto object-cover "
+                      />
+                    </a>
+                  </div>
+                </div>
+              ))
+            }
+            {
+              ads.length === 0 && (
+                <div class="w-full flex-shrink-0 p-6 bg-white dark:bg-gray-950 rounded-xl text-center text-gray-500">
+                  Belum ada produk rekomendasi.
+                </div>
+              )
+            }
+          </div>
+
+          <!-- Dot Indicators -->
+          <div id="slider-dots" class="flex justify-center gap-2 mt-4"></div>
+        </div>
+
+        <script is:inline>
+          document.addEventListener("astro:page-load", () => {
+            initSlider();
+          });
+
+          // Fallback for initial load if view transitions aren't used or for first render
+          if (document.readyState === "complete") {
+            initSlider();
+          } else {
+            document.addEventListener("DOMContentLoaded", initSlider);
+          }
+
+          function initSlider() {
+            const container = document.getElementById("slider-container");
+            const prevBtn = document.getElementById("prev-slide");
+            const nextBtn = document.getElementById("next-slide");
+
+            if (!container || !prevBtn || !nextBtn) return;
+
+            const slides = container.children;
+            const totalSlides = slides.length;
+
+            if (totalSlides <= 1) {
+              prevBtn.style.display = "none";
+              nextBtn.style.display = "none";
+              return;
+            }
+
+            let currentIndex = 0;
+            let intervalId;
+
+            function updateSlider() {
+              container.style.transform = `translateX(-${currentIndex * 100}%)`;
+              updateDots();
+            }
+
+            function updateDots() {
+              const dots = document.querySelectorAll(".slider-dot");
+              dots.forEach((dot, index) => {
+                if (index === currentIndex) {
+                  dot.classList.add("bg-primary");
+                  dot.classList.remove("bg-gray-300", "dark:bg-gray-600");
+                } else {
+                  dot.classList.remove("bg-primary");
+                  dot.classList.add("bg-gray-300", "dark:bg-gray-600");
+                }
+              });
+            }
+
+            function nextSlide() {
+              currentIndex = (currentIndex + 1) % totalSlides;
+              updateSlider();
+            }
+
+            function prevSlide() {
+              currentIndex = (currentIndex - 1 + totalSlides) % totalSlides;
+              updateSlider();
+            }
+
+            function startAutoPlay() {
+              stopAutoPlay(); // Clear existing interval if any
+              intervalId = setInterval(nextSlide, 5000);
+            }
+
+            function stopAutoPlay() {
+              if (intervalId) clearInterval(intervalId);
+            }
+
+            // Event Listeners
+            nextBtn.onclick = () => {
+              nextSlide();
+              startAutoPlay(); // Reset timer on manual interaction
+            };
+
+            prevBtn.onclick = () => {
+              prevSlide();
+              startAutoPlay(); // Reset timer on manual interaction
+            };
+
+            // Pause on hover
+            container.addEventListener("mouseenter", stopAutoPlay);
+            container.addEventListener("mouseleave", startAutoPlay);
+
+            // Create dots
+            const dotsContainer = document.getElementById("slider-dots");
+            if (dotsContainer) {
+              dotsContainer.innerHTML = "";
+              for (let i = 0; i < totalSlides; i++) {
+                const dot = document.createElement("button");
+                dot.className =
+                  "slider-dot w-2 h-2 rounded-full transition-all duration-300 hover:scale-125 " +
+                  (i === 0 ? "bg-primary" : "bg-gray-300 dark:bg-gray-600");
+                dot.setAttribute("aria-label", `Go to slide ${i + 1}`);
+                dot.addEventListener("click", () => {
+                  currentIndex = i;
+                  updateSlider();
+                  startAutoPlay();
+                });
+                dotsContainer.appendChild(dot);
+              }
+            }
+
+            // Start initial autoplay
+            startAutoPlay();
+          }
+        </script>
+        <Card class="border">
+          <CardContent class="p-4">
+            <div class="flex items-center gap-3 mb-4">
+              <h2
+                class="lg:text-lg text-md font-bold border-l-4 border-primary pl-3 whitespace-nowrap"
+              >
+                Penulis
+              </h2>
+              <div class="flex-1 border-b border-gray-200"></div>
+              <a
+                href="/authors"
+                class="text-primary font-semibold text-xs hover:underline whitespace-nowrap"
+              >
+                Lihat Semua →
+              </a>
+            </div>
+
+            {
+              authors.length > 0 ? (
+                <div class="space-y-4">
+                  {authors.map((author) => (
+                    <a
+                      href={`/author/${author.id}`}
+                      class="flex items-center gap-4 group cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 p-2 rounded-lg transition-colors"
+                    >
+                      {author.photo ? (
+                        <img
+                          src={author.photo}
+                          alt={author.name}
+                          class="w-10 h-10 rounded-lg object-cover border-2 border-gray-200 group-hover:border-primary transition-colors"
+                        />
+                      ) : (
+                        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-primary/20 to-primary/10 flex items-center justify-center text-primary font-bold text-3xl border-2 border-primary/20 group-hover:border-primary transition-colors">
+                          {author.name.charAt(0).toUpperCase()}
+                        </div>
+                      )}
+                      <div class="flex-1">
+                        <h3 class="font-bold text-[12px] text-gray-900 dark:text-gray-100 mb-2 group-hover:text-primary transition-colors">
+                          {author.name}
+                        </h3>
+                        <div class="flex items-center gap-2">
+                          <span class="inline-flex items-center px-3 py-1 rounded text-[12px] font-bold bg-gray-800 dark:bg-gray-700 text-white">
+                            {author.article_count || 0} KIRIMAN
+                          </span>
+                        </div>
+                      </div>
+                    </a>
+                  ))}
+                </div>
+              ) : (
+                <p class="text-sm text-gray-500 text-center py-4">
+                  Belum ada penulis
+                </p>
+              )
+            }
+          </CardContent>
+        </Card>
+      </section>
+    </div>
+
+    {/* Category Sections - First Half (50%) */}
+    {
+      categoriesWithArticles
+        .slice(0, Math.ceil(categoriesWithArticles.length / 2))
+        .map(
+          (category) =>
+            category.articles.length > 0 && (
+              <section class="lg:mb-8 mb-4">
+                <div class="flex items-center gap-4 mb-4">
+                  <h2 class="lg:text-2xl text-lg font-bold border-l-4 border-primary pl-4 whitespace-nowrap">
+                    {category.name}
+                  </h2>
+                  <div class="flex-1 border-b-2 border-gray-200" />
+                  <a
+                    href={`/category/${category.slug}`}
+                    class="text-primary font-semibold hover:underline whitespace-nowrap"
+                  >
+                    Lihat Semua →
+                  </a>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {category.articles.map((article) => (
+                    <article class="group bg-white dark:bg-gray-950 dark:text-gray-400 rounded-xl overflow-hidden shadow-sm hover:shadow-xl transition-all">
+                      <div class="aspect-video overflow-hidden relative">
+                        {article.featured_image ? (
+                          <img
+                            src={article.featured_image}
+                            alt={article.title}
+                            data-fallback="No Image"
+                            class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          />
+                        ) : (
+                          <div class="w-full h-full bg-gray-200 dark:bg-gray-950 dark:text-gray-400  flex items-center justify-center text-gray-400">
+                            No Image
+                          </div>
+                        )}
+                        <span class="absolute top-4 left-4 bg-primary text-white px-3 py-1 rounded-full text-xs font-semibold">
+                          {article.category_name}
+                        </span>
+                      </div>
+                      <div class="p-4">
+                        <div class="text-xs text-gray-500 mb-2">
+                          {new Date(article.created_at).toLocaleDateString(
+                            "id-ID",
+                            {
+                              day: "numeric",
+                              month: "long",
+                              year: "numeric",
+                            }
+                          )}
+                        </div>
+                        <h3 class="lg:text-[16px] font-bold mb-2 line-clamp-2 group-hover:text-primary transition-colors">
+                          <a href={`/article/${article.slug}`}>
+                            {article.title}
+                          </a>
+                        </h3>
+                        <p class="text-gray-600 text-sm line-clamp-3 mb-4">
+                          {article.excerpt}
+                        </p>
+                        <a
+                          href={`/article/${article.slug}`}
+                          class="text-primary font-semibold text-sm inline-flex items-center gap-1 hover:gap-2 transition-all"
+                        >
+                          Baca Artikel
+                          <svg
+                            class="w-4 h-4"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                          >
+                            <path
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                              stroke-width="2"
+                              d="M9 5l7 7-7 7"
+                            />
+                          </svg>
+                        </a>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            )
+        )
+    }
+  </div>
+
+  <!-- Video Tausiyah Section - Full Width -->
+  <section
+    class="mb-24 w-screen relative left-1/2 right-1/2 -mx-[50vw] bg-gradient-to-t from-[#2a1c5a] to-[#2a1c5a] dark:bg-black overflow-hidden py-12 lg:py-16"
+  >
+    <div class="max-w-[1440px] lg:px-28 px-10">
+      <div class="flex items-center gap-4 mb-8">
+        <!-- Play Button Icon -->
+        <div
+          class="w-12 h-12 lg:w-16 lg:h-16 bg-red-600 rounded-lg flex items-center justify-center shadow-lg flex-shrink-0"
+        >
+          <svg
+            class="w-6 h-6 lg:w-8 lg:h-8 text-white ml-0.5"
+            fill="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path d="M8 5v14l11-7z"></path>
+          </svg>
+        </div>
+        <h2 class="lg:text-2xl text-lg font-bold text-white">Video Tausiyah</h2>
+        <div class="flex-1 border-b-2 border-gray-600/50"></div>
+      </div>
+      {
+        videos.length > 0 ? (
+          <div class="flex flex-col lg:flex-row gap-6">
+            {/* Sidebar - Smaller Videos */}
+            <div class="lg:w-1/4 w-full space-y-4">
+              {videos.slice(1, 5).map((video) => (
+                <div
+                  class="group cursor-pointer video-thumbnail transition-all hover:translate-x-1"
+                  data-video-url={video.video_url}
+                  data-video-title={video.title}
+                >
+                  <div class="relative aspect-video rounded-lg overflow-hidden bg-gray-900/50 border border-gray-700/50">
+                    {video.thumbnail_url ? (
+                      <img
+                        src={video.thumbnail_url}
+                        alt={video.title}
+                        data-fallback="No Thumbnail"
+                        class="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div class="w-full h-full bg-gradient-to-br from-red-600/20 to-red-800/10 flex items-center justify-center">
+                        <svg
+                          class="w-12 h-12 text-red-500/40"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <polygon points="5 3 19 12 5 21 5 3" />
+                        </svg>
+                      </div>
+                    )}
+                    <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent group-hover:from-black/60 transition-all flex items-center justify-center">
+                      <div class="w-12 h-12 rounded-full bg-red-600 flex items-center justify-center transform group-hover:scale-110 transition-transform shadow-lg">
+                        <svg
+                          class="w-5 h-5 text-white ml-0.5"
+                          fill="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <path d="M8 5v14l11-7z" />
+                        </svg>
+                      </div>
+                    </div>
+                  </div>
+                  <h3 class="mt-2 text-white font-medium text-sm line-clamp-2 group-hover:text-red-400 transition-colors">
+                    {video.title}
+                  </h3>
+                </div>
+              ))}
+            </div>
+
+            {/* Main/Featured Video */}
+            <div class="lg:w-3/4 w-full">
+              {videos[0] && (
+                <div
+                  class="group cursor-pointer video-thumbnail transition-all hover:scale-[1.01]"
+                  data-video-url={videos[0].video_url}
+                  data-video-title={videos[0].title}
+                >
+                  <div class="relative aspect-video rounded-xl overflow-hidden bg-gray-900/50 shadow-2xl border border-gray-700/50">
+                    {videos[0].thumbnail_url ? (
+                      <img
+                        src={videos[0].thumbnail_url}
+                        alt={videos[0].title}
+                        data-fallback="No Thumbnail"
+                        class="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div class="w-full h-full bg-gradient-to-br from-red-600/20 to-red-800/10 flex items-center justify-center">
+                        <svg
+                          class="w-24 h-24 text-red-500/40"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <polygon points="5 3 19 12 5 21 5 3" />
+                        </svg>
+                      </div>
+                    )}
+                    <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent group-hover:from-black/70 transition-all flex items-center justify-center">
+                      <div class="w-20 h-20 rounded-full bg-red-600 flex items-center justify-center transform group-hover:scale-110 transition-transform shadow-2xl">
+                        <svg
+                          class="w-10 h-10 text-white ml-1"
+                          fill="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <path d="M8 5v14l11-7z" />
+                        </svg>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="mt-6 space-y-3">
+                    <h3 class="text-white text-xl lg:text-2xl font-bold group-hover:text-red-400 transition-colors leading-tight">
+                      {videos[0].title}
+                    </h3>
+                    <p class="text-gray-400 text-sm lg:text-base line-clamp-2">
+                      {videos[0].description || "Video Tausiyah"}
+                    </p>
+                    <div class="flex items-center gap-3">
+                      <span
+                        class={`px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wide shadow-lg ${
+                          videos[0].platform === "youtube"
+                            ? "bg-red-600 text-white"
+                            : videos[0].platform === "vimeo"
+                              ? "bg-blue-600 text-white"
+                              : "bg-gray-700 text-gray-200"
+                        }`}
+                      >
+                        {videos[0].platform}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div class="text-center py-16 bg-gray-900/30  rounded-xl border-2 border-dashed border-gray-700/50">
+            <svg
+              class="w-20 h-20 mx-auto text-gray-600 mb-4"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <polygon points="5 3 19 12 5 21 5 3" />
+            </svg>
+            <p class="text-gray-400 text-lg">
+              Belum ada video tausiyah tersedia
+            </p>
+          </div>
+        )
+      }
+    </div>
+  </section>
+
+  <div class="max-w-[1440px] lg:px-0 px-5 w-full mx-auto">
+    {/* Category Sections - Second Half (50%) */}
+    {
+      categoriesWithArticles
+        .slice(Math.ceil(categoriesWithArticles.length / 2))
+        .map(
+          (category) =>
+            category.articles.length > 0 && (
+              <section class="lg:mb-8 mb-4">
+                <div class="flex items-center gap-4 mb-4">
+                  <h2 class="lg:text-2xl text-lg font-bold border-l-4 border-primary pl-4 whitespace-nowrap">
+                    {category.name}
+                  </h2>
+                  <div class="flex-1 border-b-2 border-gray-200" />
+                  <a
+                    href={`/category/${category.slug}`}
+                    class="text-primary font-semibold hover:underline whitespace-nowrap"
+                  >
+                    Lihat Semua →
+                  </a>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {category.articles.map((article) => (
+                    <article class="group bg-white dark:bg-gray-950 dark:text-gray-400 rounded-xl overflow-hidden shadow-sm hover:shadow-xl transition-all">
+                      <div class="aspect-video overflow-hidden relative">
+                        {article.featured_image ? (
+                          <img
+                            src={article.featured_image}
+                            alt={article.title}
+                            data-fallback="No Image"
+                            class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          />
+                        ) : (
+                          <div class="w-full h-full bg-gray-200 dark:bg-gray-950 dark:text-gray-400  flex items-center justify-center text-gray-400">
+                            No Image
+                          </div>
+                        )}
+                        <span class="absolute top-4 left-4 bg-primary text-white px-3 py-1 rounded-full text-xs font-semibold">
+                          {article.category_name}
+                        </span>
+                      </div>
+                      <div class="p-4">
+                        <div class="text-xs text-gray-500 mb-2">
+                          {new Date(article.created_at).toLocaleDateString(
+                            "id-ID",
+                            {
+                              day: "numeric",
+                              month: "long",
+                              year: "numeric",
+                            }
+                          )}
+                        </div>
+                        <h3 class="lg:text-[16px] font-bold mb-2 line-clamp-2 group-hover:text-primary transition-colors">
+                          <a href={`/article/${article.slug}`}>
+                            {article.title}
+                          </a>
+                        </h3>
+                        <p class="text-gray-600 text-sm line-clamp-3 mb-4">
+                          {article.excerpt}
+                        </p>
+                        <a
+                          href={`/article/${article.slug}`}
+                          class="text-primary font-semibold text-sm inline-flex items-center gap-1 hover:gap-2 transition-all"
+                        >
+                          Baca Artikel
+                          <svg
+                            class="w-4 h-4"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                          >
+                            <path
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                              stroke-width="2"
+                              d="M9 5l7 7-7 7"
+                            />
+                          </svg>
+                        </a>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            )
+        )
+    }
+  </div>
+
+  <!-- Video Modal -->
+  <div
+    id="video-modal"
+    class="fixed inset-0 bg-black/80 hidden items-center justify-center z-50 p-4"
+  >
+    <div class="relative w-full max-w-4xl">
+      <button
+        id="close-video-modal"
+        class="absolute -top-12 right-0 text-white hover:text-gray-300 transition-colors"
+      >
+        <svg
+          class="w-8 h-8"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M6 18L18 6M6 6l12 12"></path>
+        </svg>
+      </button>
+      <div class="bg-black rounded-lg overflow-hidden">
+        <div id="video-container" class="aspect-video"></div>
+      </div>
+      <h3 id="video-modal-title" class="text-white text-xl font-bold mt-4"></h3>
+    </div>
+  </div>
+
+  <script>
+    // Helper function to extract video ID from URL
+    function getVideoEmbedUrl(url: string): string | null {
+      // YouTube
+      const youtubeRegex =
+        /(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/;
+      const youtubeMatch = url.match(youtubeRegex);
+      if (youtubeMatch) {
+        return `https://www.youtube.com/embed/${youtubeMatch[1]}?autoplay=1`;
+      }
+
+      // Vimeo
+      const vimeoRegex = /vimeo\.com\/(?:.*\/)?(\d+)/;
+      const vimeoMatch = url.match(vimeoRegex);
+      if (vimeoMatch) {
+        return `https://player.vimeo.com/video/${vimeoMatch[1]}?autoplay=1`;
+      }
+
+      return null;
+    }
+
+    // Initialize video modal functionality
+    function initVideoModal() {
+      const modal = document.getElementById("video-modal");
+      const videoContainer = document.getElementById("video-container");
+      const videoModalTitle = document.getElementById("video-modal-title");
+      const closeBtn = document.getElementById("close-video-modal");
+      const thumbnails = document.querySelectorAll(".video-thumbnail");
+
+      if (!modal || !videoContainer || !closeBtn) return;
+
+      // Open modal and load video
+      thumbnails.forEach((thumbnail) => {
+        thumbnail.addEventListener("click", () => {
+          const videoUrl = thumbnail.getAttribute("data-video-url");
+          const videoTitle = thumbnail.getAttribute("data-video-title");
+
+          if (videoUrl) {
+            const embedUrl = getVideoEmbedUrl(videoUrl);
+            if (embedUrl) {
+              videoContainer.innerHTML = `
+                  <iframe 
+                    width="100%" 
+                    height="100%" 
+                    src="${embedUrl}" 
+                    frameborder="0" 
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" 
+                    allowfullscreen
+                    class="w-full h-full"
+                  ></iframe>
+                `;
+              if (videoModalTitle && videoTitle) {
+                videoModalTitle.textContent = videoTitle;
+              }
+              modal.classList.remove("hidden");
+              modal.classList.add("flex");
+            }
+          }
+        });
+      });
+
+      // Close modal
+      const closeModal = () => {
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+        videoContainer.innerHTML = "";
+        if (videoModalTitle) {
+          videoModalTitle.textContent = "";
+        }
+      };
+
+      closeBtn.addEventListener("click", closeModal);
+      modal.addEventListener("click", (e) => {
+        if (e.target === modal) closeModal();
+      });
+
+      // Close on Escape key
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && !modal.classList.contains("hidden")) {
+          closeModal();
+        }
+      });
+    }
+
+    // Initialize on page load
+    document.addEventListener("astro:page-load", () => {
+      initVideoModal();
+    });
+
+    // Fallback for initial load
+    if (document.readyState === "complete") {
+      initVideoModal();
+    } else {
+      document.addEventListener("DOMContentLoaded", initVideoModal);
+    }
+  </script>
+</MainLayout>

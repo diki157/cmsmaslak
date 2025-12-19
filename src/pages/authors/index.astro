@@ -1,0 +1,184 @@
+---
+import MainLayout from "@/layouts/MainLayout.astro";
+import { getDB } from "@/lib/db";
+import { UserIcon, BookOpen } from "@lucide/astro";
+
+export const prerender = false;
+
+// Get query parameters
+const url = new URL(Astro.request.url);
+const currentPage = parseInt(url.searchParams.get("page") || "1");
+const itemsPerPage = 10;
+const offset = (currentPage - 1) * itemsPerPage;
+
+const pool = await getDB();
+let authors = [];
+let totalAuthors = 0;
+let totalPages = 0;
+
+if (pool) {
+  try {
+    // Get total count
+    const [countRows] = await pool.query(
+      "SELECT COUNT(*) as total FROM authors"
+    );
+    totalAuthors = countRows[0].total;
+    totalPages = Math.ceil(totalAuthors / itemsPerPage);
+
+    // Get authors with article count
+    const [rows] = await pool.query(
+      `SELECT 
+        authors.*,
+        COUNT(articles.id) as article_count
+       FROM authors
+       LEFT JOIN articles ON articles.author_id = authors.id AND articles.status = 'published'
+       GROUP BY authors.id
+       ORDER BY article_count DESC, authors.name ASC
+       LIMIT ? OFFSET ?`,
+      [itemsPerPage, offset]
+    );
+    authors = rows;
+  } catch (e) {
+    console.error("Authors fetch error:", e);
+  }
+}
+
+// Helper function to build pagination URL
+function getPageUrl(page) {
+  const newUrl = new URL(url.toString());
+  newUrl.searchParams.set("page", page.toString());
+  return newUrl.pathname + newUrl.search;
+}
+---
+
+<MainLayout title="Daftar Penulis - CMS Maslak">
+  <div class="max-w-[1440px] px-5 w-full mx-auto py-8">
+    <div class="flex items-center gap-4 mb-8">
+      <h1
+        class="text-3xl font-bold border-l-4 border-primary pl-4 whitespace-nowrap"
+      >
+        Daftar Penulis
+      </h1>
+      <div class="flex-1 border-b-2 border-gray-200 dark:border-gray-800"></div>
+    </div>
+
+    {
+      authors.length > 0 ? (
+        <>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 mb-8">
+            {authors.map((author) => (
+              <a
+                href={`/author/${author.id}`}
+                class="group bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-xl p-6 shadow-sm hover:shadow-lg transition-all flex flex-col items-center text-center"
+              >
+                <div class="mb-4 relative">
+                  {author.photo ? (
+                    <img
+                      src={author.photo}
+                      alt={author.name}
+                      class="w-24 h-24 rounded-full object-cover border-4 border-white dark:border-gray-800 shadow-md group-hover:scale-105 transition-transform duration-300"
+                    />
+                  ) : (
+                    <div class="w-24 h-24 rounded-full bg-primary/10 flex items-center justify-center border-4 border-white dark:border-gray-800 shadow-md transform group-hover:scale-105 transition-transform duration-300">
+                      <span class="text-3xl font-bold text-primary">
+                        {author.name.charAt(0).toUpperCase()}
+                      </span>
+                    </div>
+                  )}
+                  <div class="absolute bottom-0 right-0 bg-primary text-white text-xs font-bold px-2 py-0.5 rounded-full shadow-sm">
+                    {author.article_count || 0}
+                  </div>
+                </div>
+
+                <h3 class="text-lg font-bold text-gray-900 dark:text-gray-100 mb-1 group-hover:text-primary transition-colors">
+                  {author.name}
+                </h3>
+
+                <div class="text-sm text-gray-500 dark:text-gray-400 mb-3 line-clamp-2 min-h-[40px]">
+                  {author.bio || "Penulis di CMS Maslak"}
+                </div>
+
+                <div class="mt-auto pt-4 w-full border-t border-gray-100 dark:border-gray-800">
+                  <span class="text-sm font-semibold text-primary inline-flex items-center gap-1 group-hover:gap-2 transition-all">
+                    Lihat Profil
+                    <svg
+                      class="w-4 h-4"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M17 8l4 4m0 0l-4 4m4-4H3"
+                      />
+                    </svg>
+                  </span>
+                </div>
+              </a>
+            ))}
+          </div>
+
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div class="flex justify-center items-center gap-2 mt-12">
+              {/* Prev */}
+              <a
+                href={currentPage > 1 ? getPageUrl(currentPage - 1) : "#"}
+                class={`px-4 py-2 rounded-lg border ${
+                  currentPage > 1
+                    ? "bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300"
+                    : "bg-gray-100 dark:bg-gray-900 text-gray-400 cursor-not-allowed"
+                }`}
+              >
+                Previous
+              </a>
+
+              {/* Page Numbers */}
+              <div class="hidden sm:flex gap-2">
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map(
+                  (p) => (
+                    <a
+                      href={getPageUrl(p)}
+                      class={`px-4 py-2 rounded-lg border ${
+                        currentPage === p
+                          ? "bg-primary text-white border-primary"
+                          : "bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300"
+                      }`}
+                    >
+                      {p}
+                    </a>
+                  )
+                )}
+              </div>
+
+              {/* Next */}
+              <a
+                href={
+                  currentPage < totalPages ? getPageUrl(currentPage + 1) : "#"
+                }
+                class={`px-4 py-2 rounded-lg border ${
+                  currentPage < totalPages
+                    ? "bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300"
+                    : "bg-gray-100 dark:bg-gray-900 text-gray-400 cursor-not-allowed"
+                }`}
+              >
+                Next
+              </a>
+            </div>
+          )}
+        </>
+      ) : (
+        <div class="text-center py-20 bg-gray-50 dark:bg-gray-900 rounded-xl">
+          <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-gray-200 dark:bg-gray-800 mb-4">
+            <UserIcon class="w-8 h-8 text-gray-400" />
+          </div>
+          <p class="text-lg text-gray-500 dark:text-gray-400 font-medium">
+            Belum ada penulis yang terdaftar.
+          </p>
+        </div>
+      )
+    }
+  </div>
+</MainLayout>

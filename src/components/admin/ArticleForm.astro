@@ -1,0 +1,586 @@
+---
+import Card from "@/components/ui/Card.astro";
+import CardHeader from "@/components/ui/CardHeader.astro";
+import CardTitle from "@/components/ui/CardTitle.astro";
+import CardContent from "@/components/ui/CardContent.astro";
+import Label from "@/components/ui/Label.astro";
+import Input from "@/components/ui/Input.astro";
+import Select from "@/components/ui/Select.astro";
+import Button from "@/components/ui/Button.astro";
+import SEOAnalyzer from "@/components/admin/SEOAnalyzer.astro";
+
+const {
+  article = null,
+  categories = [],
+  authors = [],
+  tags = [],
+  currentUserId = null,
+} = Astro.props;
+const isEdit = !!article;
+---
+
+<form
+  method="POST"
+  enctype="multipart/form-data"
+  class="space-y-8"
+  id="article-form"
+>
+  <div
+    id="main-container"
+    class="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-6 transition-all duration-300"
+  >
+    <!-- Left Column: Content Area -->
+    <div class="md:col-span-1 space-y-6" id="content-area">
+      <!-- Article Content Card -->
+      <Card>
+        <CardHeader>
+          <CardTitle>Article Content</CardTitle>
+        </CardHeader>
+        <CardContent class="space-y-4">
+          <!-- Title -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <Label htmlFor="title">Title *</Label>
+              <button
+                type="button"
+                class="ai-suggest-btn text-xs text-primary hover:text-primary/80 flex items-center gap-1"
+                data-field="title"
+              >
+                <svg
+                  class="w-4 h-4"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"
+                  ></path>
+                </svg>
+                AI Suggest
+              </button>
+            </div>
+            <Input
+              id="title"
+              name="title"
+              value={article?.title || ""}
+              placeholder="Enter article title"
+              required
+            />
+            <p class="text-xs text-muted-foreground">
+              Optimal: 50-60 characters for SEO
+            </p>
+          </div>
+
+          <!-- Slug -->
+          <div class="space-y-2">
+            <Label htmlFor="slug">Slug *</Label>
+            <Input
+              id="slug"
+              name="slug"
+              value={article?.slug || ""}
+              placeholder="auto-generated-slug"
+              required
+            />
+            <p class="text-xs text-muted-foreground">
+              URL-friendly version of the title
+            </p>
+          </div>
+
+          <!-- Content Editor -->
+          <div class="space-y-2">
+            <Label>Content *</Label>
+            <div id="editor" style="min-height: 400px;"></div>
+            <input
+              type="hidden"
+              name="content"
+              id="content"
+              value={article?.content || ""}
+            />
+            <p class="text-xs text-muted-foreground">
+              💡 Klik gambar untuk pilih, drag sudut untuk resize, double-click
+              untuk edit alt text
+            </p>
+          </div>
+
+          <!-- Tags -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <Label htmlFor="tags">Tags</Label>
+              <button
+                type="button"
+                class="ai-suggest-btn text-xs text-primary hover:text-primary/80 flex items-center gap-1"
+                data-field="tags"
+              >
+                <svg
+                  class="w-4 h-4"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"
+                  ></path>
+                </svg>
+                AI Suggest
+              </button>
+            </div>
+            <div class="relative" id="tags-container">
+              <div
+                class="flex flex-wrap gap-2 p-2 border rounded-md bg-background min-h-[42px]"
+                id="selected-tags"
+              >
+                <input
+                  type="text"
+                  id="tag-search"
+                  class="flex-1 bg-transparent border-none outline-none text-sm min-w-[100px]"
+                  placeholder="Select or type tags..."
+                />
+              </div>
+              <div
+                id="tags-dropdown"
+                class="absolute z-10 w-full mt-1 bg-popover border rounded-md shadow-md hidden max-h-60 overflow-y-auto"
+              >
+                {
+                  tags.map((tag: any) => (
+                    <div
+                      class="px-3 py-2 cursor-pointer hover:bg-muted text-sm tag-option"
+                      data-value={tag.name}
+                    >
+                      {tag.name}
+                    </div>
+                  ))
+                }
+                <div
+                  class="px-3 py-2 text-xs text-muted-foreground border-t hidden"
+                  id="no-tags-found"
+                >
+                  No matching tags found. Press Enter to add new.
+                </div>
+              </div>
+            </div>
+            <input
+              type="hidden"
+              id="tags"
+              name="tags"
+              value={article?.tags || ""}
+            />
+            <p class="text-xs text-muted-foreground">
+              Select from existing tags or type to create new ones.
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+
+      <!-- SEO Optimization Card -->
+      <Card>
+        <CardHeader>
+          <CardTitle>SEO Optimization</CardTitle>
+        </CardHeader>
+        <CardContent class="space-y-4">
+          <!-- Meta Description -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <Label htmlFor="description">Meta Description *</Label>
+              <button
+                type="button"
+                class="ai-suggest-btn text-xs text-primary hover:text-primary/80 flex items-center gap-1"
+                data-field="description"
+              >
+                <svg
+                  class="w-4 h-4"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"
+                  ></path>
+                </svg>
+                AI Suggest
+              </button>
+            </div>
+            <textarea
+              id="description"
+              name="description"
+              rows="3"
+              placeholder="Brief description for search engines (120-160 chars recommended)"
+              class="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+              required>{article?.description || ""}</textarea
+            >
+            <p class="text-xs text-muted-foreground">
+              This will appear in search results
+            </p>
+          </div>
+
+          <!-- Focus Keywords -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <Label htmlFor="keywords">Focus Keywords</Label>
+              <button
+                type="button"
+                class="ai-suggest-btn text-xs text-primary hover:text-primary/80 flex items-center gap-1"
+                data-field="keywords"
+              >
+                <svg
+                  class="w-4 h-4"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"
+                  ></path>
+                </svg>
+                AI Suggest
+              </button>
+            </div>
+            <Input
+              id="keywords"
+              name="keywords"
+              value={article?.keywords || ""}
+              placeholder="keyword1, keyword2, keyword3"
+            />
+            <p class="text-xs text-muted-foreground">
+              Separate keywords with commas. Recommended: 3-10 keywords
+            </p>
+          </div>
+
+          <!-- Social Media Description -->
+          <div class="space-y-2">
+            <Label htmlFor="meta_description">Social Media Description</Label>
+            <textarea
+              id="meta_description"
+              name="meta_description"
+              rows="2"
+              placeholder="Custom meta description for social media sharing (optional)"
+              class="flex min-h-[60px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+              >{article?.meta_description || ""}</textarea
+            >
+            <p class="text-xs text-muted-foreground">
+              Override default description for social shares
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+
+    <!-- Right Column: Sidebar -->
+    <div class="flex items-start gap-2 h-fit sticky top-6">
+      <button
+        type="button"
+        id="toggle-sidebar"
+        class="p-2 rounded-lg bg-muted hover:bg-muted/80 transition-colors shrink-0"
+        title="Toggle sidebar"
+      >
+        <svg
+          id="toggle-icon"
+          class="w-5 h-5 transform transition-transform"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M9 5l7 7-7 7"></path>
+        </svg>
+      </button>
+
+      <div class="space-y-6 transition-all duration-300 w-[350px]" id="sidebar">
+        <!-- Publish Settings Card -->
+        <Card>
+          <CardHeader>
+            <CardTitle>Publish Settings</CardTitle>
+          </CardHeader>
+          <CardContent class="space-y-4">
+            <!-- Status -->
+            <div class="space-y-2">
+              <Label htmlFor="status">Status</Label>
+              <Select id="status" name="status">
+                <option value="draft" selected={article?.status === "draft"}
+                  >Draft</option
+                >
+                <option
+                  value="published"
+                  selected={article?.status === "published"}>Published</option
+                >
+              </Select>
+            </div>
+
+            <!-- Category -->
+            <div class="space-y-2">
+              <Label htmlFor="category_id">Category</Label>
+              <Select id="category_id" name="category_id">
+                <option value="">Select Category</option>
+                {
+                  categories.map((cat: any) => (
+                    <option
+                      value={cat.id}
+                      selected={cat.id === article?.category_id}
+                    >
+                      {cat.name}
+                    </option>
+                  ))
+                }
+              </Select>
+            </div>
+
+            <!-- Author -->
+            <div class="space-y-2">
+              <Label htmlFor="author_id">Author (Written by)</Label>
+              <Select id="author_id" name="author_id">
+                <option
+                  value={currentUserId}
+                  selected={!article || article.author_id === currentUserId}
+                  >Current User</option
+                >
+                {
+                  authors
+                    .filter((a: any) => a.id !== currentUserId)
+                    .map((author: any) => (
+                      <option
+                        value={author.id}
+                        selected={author.id === article?.author_id}
+                      >
+                        {author.name}
+                      </option>
+                    ))
+                }
+              </Select>
+            </div>
+
+            <!-- Publisher -->
+            <div class="space-y-2">
+              <Label htmlFor="published_by">Publisher (Published by)</Label>
+              <Select id="published_by" name="published_by">
+                <option
+                  value={currentUserId}
+                  selected={!article || article.published_by === currentUserId}
+                  >Current User</option
+                >
+                {
+                  authors
+                    .filter((a: any) => a.id !== currentUserId)
+                    .map((author: any) => (
+                      <option
+                        value={author.id}
+                        selected={author.id === article?.published_by}
+                      >
+                        {author.name}
+                      </option>
+                    ))
+                }
+              </Select>
+            </div>
+
+            <!-- Featured Image -->
+            <div class="space-y-2">
+              <Label>Featured Image</Label>
+              <div
+                class={`border-2 border-dashed rounded-lg p-6 text-center cursor-pointer hover:bg-muted/50 transition-colors ${article?.featured_image ? "hidden" : ""}`}
+                id="featured-image-drop"
+              >
+                <svg
+                  class="w-12 h-12 mx-auto text-muted-foreground mb-2"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+                  ></path>
+                </svg>
+                <span class="text-sm text-muted-foreground"
+                  >Click to upload</span
+                >
+                <input
+                  type="file"
+                  id="featured_image"
+                  class="hidden"
+                  accept="image/*"
+                />
+              </div>
+              <div
+                id="preview-container"
+                class={`mt-2 ${article?.featured_image ? "" : "hidden"}`}
+              >
+                <div
+                  class="aspect-video prose lg:prose-lg rounded-xl overflow-hidden shadow-lg mb-4"
+                >
+                  <img
+                    id="preview-image"
+                    src={article?.featured_image || ""}
+                    alt={article?.title || "Preview"}
+                    class="w-full h-full object-cover"
+                  />
+                </div>
+                <input
+                  type="hidden"
+                  name="featured_image_url"
+                  id="featured_image_url"
+                  value={article?.featured_image || ""}
+                />
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  class="w-full"
+                  id="remove-image"
+                >
+                  Remove Image
+                </Button>
+              </div>
+            </div>
+
+            <!-- Submit Button -->
+            <div class="pt-4 border-t">
+              <Button type="submit" class="w-full">
+                <svg
+                  class="w-4 h-4 mr-2"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M5 13l4 4L19 7"></path>
+                </svg>
+                {isEdit ? "Update Article" : "Publish Article"}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        <!-- SEO Analyzer -->
+        <SEOAnalyzer />
+      </div>
+    </div>
+  </div>
+</form>
+
+<!-- Styles -->
+<link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet" />
+<link
+  href="https://cdn.jsdelivr.net/npm/quill-image-resize-module@3.0.0/image-resize.min.css"
+  rel="stylesheet"
+/>
+
+<style is:global>
+  .ql-editor img {
+    cursor: pointer;
+    max-width: 100%;
+    height: auto;
+  }
+  .ql-editor img.resizing {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+  }
+  .ql-editor img:hover {
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.3);
+  }
+  .ql-editor {
+    min-height: 350px;
+    font-family: "Inter", sans-serif;
+  }
+
+  /* Font options in Quill */
+  .ql-font-amiri {
+    font-family: "Amiri", serif !important;
+  }
+  .ql-font-scheherazade {
+    font-family: "Scheherazade New", serif !important;
+  }
+  .ql-font-inter {
+    font-family: "Inter", sans-serif !important;
+  }
+
+  /* Toolbar dropdown labels */
+  .ql-snow .ql-picker.ql-font .ql-picker-label[data-value="amiri"]::before,
+  .ql-snow .ql-picker.ql-font .ql-picker-item[data-value="amiri"]::before {
+    content: "Amiri";
+    font-family: "Amiri", serif;
+  }
+  .ql-snow
+    .ql-picker.ql-font
+    .ql-picker-label[data-value="scheherazade"]::before,
+  .ql-snow
+    .ql-picker.ql-font
+    .ql-picker-item[data-value="scheherazade"]::before {
+    content: "Scheherazade";
+    font-family: "Scheherazade New", serif;
+  }
+  .ql-snow .ql-picker.ql-font .ql-picker-label[data-value="inter"]::before,
+  .ql-snow .ql-picker.ql-font .ql-picker-item[data-value="inter"]::before {
+    content: "Inter (Default)";
+  }
+</style>
+<CardContent class="space-y-4" />
+
+<!-- Styles -->
+<link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet" />
+<link
+  href="https://cdn.jsdelivr.net/npm/quill-image-resize-module@3.0.0/image-resize.min.css"
+  rel="stylesheet"
+/>
+
+<style is:global>
+  .ql-editor img {
+    cursor: pointer;
+    max-width: 100%;
+    height: auto;
+  }
+  .ql-editor img.resizing {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+  }
+  .ql-editor img:hover {
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.3);
+  }
+  .ql-editor {
+    min-height: 350px;
+  }
+</style>
+
+<!-- Scripts -->
+<link
+  href="https://fonts.googleapis.com/css2?family=Amiri&family=Scheherazade+New&family=Inter:wght@400;500;600;700&display=swap"
+  rel="stylesheet"
+/>
+<script is:inline src="https://cdn.quilljs.com/1.3.6/quill.js"></script>
+<script is:inline>
+  // Register fonts before initializing editor
+  if (window.Quill) {
+    const Font = window.Quill.import("formats/font");
+    Font.whitelist = ["inter", "amiri", "scheherazade"];
+    window.Quill.register(Font, true);
+  }
+</script>
+<script is:inline src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script is:inline src="https://cdn.tailwindcss.com"></script>
+<script
+  is:inline
+  src="https://cdn.jsdelivr.net/npm/quill-image-resize-module@3.0.0/image-resize.min.js"
+></script>
+<script is:inline src="/js/article-editor.js"></script>
+
+<script define:vars={{ isEdit, article }}>
+  window.initArticleEditor(isEdit, article);
+</script>

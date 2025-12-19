@@ -1,0 +1,7 @@
+---
+const { class: className } = Astro.props;
+---
+
+<thead class={`[&_tr]:border-b ${className || ''}`}>
+  <slot />
+</thead>

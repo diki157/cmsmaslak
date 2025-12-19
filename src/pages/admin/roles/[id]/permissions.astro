@@ -1,0 +1,344 @@
+---
+import AdminLayout from "@/layouts/AdminLayout.astro";
+import Card from "@/components/ui/Card.astro";
+import CardHeader from "@/components/ui/CardHeader.astro";
+import CardTitle from "@/components/ui/CardTitle.astro";
+import CardContent from "@/components/ui/CardContent.astro";
+import Button from "@/components/ui/Button.astro";
+import { getDB } from "@/lib/db";
+
+const { id } = Astro.params;
+const pool = await getDB();
+
+let role = null;
+let permissions = [];
+let assigned_permissions = [];
+let seedError = null;
+
+if (pool && id) {
+  try {
+    // Ensure scripts permissions exist (Auto-seed)
+    try {
+      const [existingScriptPerms] = await pool.query(
+        "SELECT id FROM permissions WHERE module = 'scripts' LIMIT 1"
+      );
+      if (existingScriptPerms.length === 0) {
+        await pool.query(
+          "INSERT INTO permissions (name, module, action, description) VALUES ('scripts.read', 'scripts', 'read', 'View Scripts'), ('scripts.create', 'scripts', 'create', 'Add Scripts'), ('scripts.update', 'scripts', 'update', 'Edit Scripts'), ('scripts.delete', 'scripts', 'delete', 'Delete Scripts')"
+        );
+      }
+    } catch (seedErr) {
+      console.error("Auto-seed error:", seedErr);
+      seedError = seedErr.message;
+    }
+
+    // Get role info
+
+    // Get role info
+    const [roleRows] = await pool.query(
+      "SELECT * FROM user_roles WHERE id = ?",
+      [id]
+    );
+    role = roleRows[0];
+
+    // Get all permissions grouped by module
+    const [permRows] = await pool.query(`
+      SELECT * FROM permissions 
+      ORDER BY module ASC, 
+        CASE action
+          WHEN 'read' THEN 1
+          WHEN 'create' THEN 2
+          WHEN 'update' THEN 3
+          WHEN 'delete' THEN 4
+        END
+    `);
+    permissions = permRows;
+
+    // Get assigned permissions for this role
+    const [assignedRows] = await pool.query(
+      `
+      SELECT permission_id FROM role_permissions WHERE role_id = ?
+    `,
+      [id]
+    );
+    assigned_permissions = assignedRows.map((r) => r.permission_id);
+  } catch (e) {
+    console.error("Permissions fetch error:", e);
+  }
+}
+
+// Group permissions by module
+const groupedPermissions = permissions.reduce((acc, perm) => {
+  if (!acc[perm.module]) {
+    acc[perm.module] = [];
+  }
+  acc[perm.module].push(perm);
+  return acc;
+}, {});
+
+// Get module display name
+const getModuleName = (module) => {
+  const names = {
+    articles: "Articles",
+    categories: "Categories",
+    tags: "Tags",
+    authors: "Authors",
+    pages: "Pages",
+    gallery: "Gallery",
+    videos: "Videos",
+    products: "Products/Ads",
+    users: "Users",
+    roles: "User Roles",
+    menus: "Menus",
+    settings: "Settings",
+    scripts: "Script Manager",
+  };
+  return names[module] || module.charAt(0).toUpperCase() + module.slice(1);
+};
+
+// Get action icon
+const getActionIcon = (action) => {
+  const icons = {
+    read: "👁️",
+    create: "➕",
+    update: "✏️",
+    delete: "🗑️",
+  };
+  return icons[action] || "•";
+};
+---
+
+<AdminLayout title={`Permissions - ${role?.name || "Role"}`}>
+  <div class="p-6 space-y-6">
+    {
+      seedError && (
+        <div class="bg-red-100 text-red-800 p-4 rounded-md border border-red-200 mb-4">
+          <h3 class="font-bold">Permission Setup Error</h3>
+          <p>Failed to initialize 'scripts' permissions: {seedError}</p>
+          <p class="text-sm mt-1">
+            Using fallback mode. Please check database schema.
+          </p>
+        </div>
+      )
+    }
+    <div class="flex items-center justify-between">
+      <div>
+        <div class="flex items-center gap-3">
+          <a
+            href="/admin/roles"
+            class="text-muted-foreground hover:text-foreground"
+          >
+            ← Back to Roles
+          </a>
+        </div>
+        <h1 class="text-3xl font-bold mt-2">
+          Permissions: {role?.name}
+        </h1>
+        <p class="text-muted-foreground">
+          Control what this role can access in the system
+        </p>
+      </div>
+      <div class="flex gap-2">
+        <Button id="select-all-btn" variant="outline">Select All</Button>
+        <Button id="deselect-all-btn" variant="outline">Deselect All</Button>
+        <Button id="save-permissions-btn">Save Changes</Button>
+      </div>
+    </div>
+
+    <form id="permissions-form">
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {
+          Object.entries(groupedPermissions).map(([module, perms]) => (
+            <Card>
+              <CardHeader>
+                <CardTitle class="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    class="module-checkbox rounded"
+                    data-module={module}
+                  />
+                  {getModuleName(module)}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div class="space-y-3">
+                  {perms.map((perm) => (
+                    <label class="flex items-center gap-3 cursor-pointer hover:bg-muted/50 p-2 rounded transition-colors">
+                      <input
+                        type="checkbox"
+                        name="permissions[]"
+                        value={perm.id}
+                        checked={assigned_permissions.includes(perm.id)}
+                        class="permission-checkbox rounded"
+                        data-module={module}
+                      />
+                      <span class="text-2xl">{getActionIcon(perm.action)}</span>
+                      <div class="flex-1">
+                        <div class="font-medium text-sm">
+                          {perm.action.charAt(0).toUpperCase() +
+                            perm.action.slice(1)}
+                        </div>
+                        <div class="text-xs text-muted-foreground">
+                          {perm.description}
+                        </div>
+                      </div>
+                    </label>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          ))
+        }
+      </div>
+    </form>
+
+    {/* Permission Legend */}
+    <Card class="mt-6">
+      <CardContent class="p-4">
+        <div class="flex items-center gap-6 text-sm">
+          <span class="font-semibold">Legend:</span>
+          <div class="flex items-center gap-2">
+            <span>👁️</span>
+            <span>View/List</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span>➕</span>
+            <span>Create</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span>✏️</span>
+            <span>Edit/Update</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span>🗑️</span>
+            <span>Delete</span>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  </div>
+
+  <script define:vars={{ roleId: id }}>
+    const form = document.getElementById("permissions-form");
+    const saveBtn = document.getElementById("save-permissions-btn");
+    const selectAllBtn = document.getElementById("select-all-btn");
+    const deselectAllBtn = document.getElementById("deselect-all-btn");
+
+    // Module checkbox - select/deselect all permissions in module
+    document.querySelectorAll(".module-checkbox").forEach((checkbox) => {
+      const moduleCheckbox = checkbox;
+      const module = moduleCheckbox.dataset.module;
+
+      // Update module checkbox state based on permissions
+      const updateModuleCheckbox = () => {
+        const perms = document.querySelectorAll(
+          `.permission-checkbox[data-module="${module}"]`
+        );
+        const checkedPerms = Array.from(perms).filter((p) => p.checked);
+        moduleCheckbox.checked = checkedPerms.length === perms.length;
+        moduleCheckbox.indeterminate =
+          checkedPerms.length > 0 && checkedPerms.length < perms.length;
+      };
+
+      updateModuleCheckbox();
+
+      moduleCheckbox.addEventListener("change", () => {
+        const perms = document.querySelectorAll(
+          `.permission-checkbox[data-module="${module}"]`
+        );
+        perms.forEach((p) => {
+          p.checked = moduleCheckbox.checked;
+        });
+      });
+
+      // Listen to permission changes to update module checkbox
+      document
+        .querySelectorAll(`.permission-checkbox[data-module="${module}"]`)
+        .forEach((p) => {
+          p.addEventListener("change", updateModuleCheckbox);
+        });
+    });
+
+    // Helper for notifications
+    const notify = (type, message) => {
+      console.log(`Notification [${type}]: ${message}`);
+      if (typeof window.showToast === "function") {
+        window.showToast(type, message);
+      } else {
+        alert(message);
+      }
+    };
+
+    // Save permissions
+    saveBtn?.addEventListener("click", async () => {
+      try {
+        const checkboxes = document.querySelectorAll(
+          ".permission-checkbox:checked"
+        );
+
+        const permissionIds = Array.from(checkboxes).map((cb) =>
+          parseInt(cb.value)
+        );
+
+        notify("info", "Saving permissions...");
+
+        const url = `/api/roles/${roleId}/permissions`;
+        console.log(
+          `Sending POST to ${url} with ${permissionIds.length} permissions`
+        );
+
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ permissions: permissionIds }),
+        });
+
+        const text = await res.text();
+        console.log("Server response:", text);
+
+        let data;
+        try {
+          data = JSON.parse(text);
+        } catch (e) {
+          throw new Error(`Server Error: ${text.substring(0, 100)}`);
+        }
+
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to save permissions");
+        }
+
+        notify("success", "Permissions updated successfully");
+
+        // Wait a bit before redirecting
+        setTimeout(() => {
+          window.location.href = "/admin/roles";
+        }, 1500);
+      } catch (error) {
+        console.error("Save failed:", error);
+        notify("error", error.message || "Failed to save");
+      }
+    });
+
+    // Select all button
+    selectAllBtn?.addEventListener("click", () => {
+      document.querySelectorAll(".permission-checkbox").forEach((checkbox) => {
+        checkbox.checked = true;
+      });
+      document.querySelectorAll(".module-checkbox").forEach((checkbox) => {
+        checkbox.checked = true;
+        checkbox.indeterminate = false;
+      });
+    });
+
+    // Deselect all button
+    deselectAllBtn?.addEventListener("click", () => {
+      document.querySelectorAll(".permission-checkbox").forEach((checkbox) => {
+        checkbox.checked = false;
+      });
+      document.querySelectorAll(".module-checkbox").forEach((checkbox) => {
+        checkbox.checked = false;
+        checkbox.indeterminate = false;
+      });
+    });
+  </script>
+</AdminLayout>

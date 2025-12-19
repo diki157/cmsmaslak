@@ -1,0 +1,591 @@
+---
+import { getDB } from "@/lib/db";
+import Topnavbar from "./topnavbar.astro";
+import Search from "@/components/USER/Search.astro";
+const { siteTitle, logoUrl, menuItems } = Astro.props;
+const pool = await getDB();
+
+let recentArticles = [];
+
+if (pool) {
+  try {
+    const [articles] = await pool.query(`
+      SELECT articles.title, articles.slug, articles.featured_image, categories.name as category_name, categories.slug as category_slug
+      FROM articles
+      LEFT JOIN categories ON articles.category_id = categories.id
+      WHERE articles.status = 'published'
+      ORDER BY articles.created_at DESC
+      LIMIT 12
+    `);
+    recentArticles = articles;
+  } catch (e) {
+    console.error("Mega Menu Error:", e);
+  }
+}
+---
+
+<header
+  class="fixed left-0 right-0 z-50 bg-transparent transition-colors duration-300"
+  id="article-header"
+>
+  <!-- Top Social Bar -->
+
+  <Topnavbar />
+  <div class="w-full mx-auto lg:px-20 px-5">
+    <div
+      class="flex items-center justify-between border-b-[1px] border-b-white pb-2 py-4"
+    >
+      <!-- Logo -->
+      <div class="flex items-center gap-12">
+        <a href="/" class="flex items-center gap-3">
+          {
+            logoUrl && (
+              <img src={logoUrl} alt={siteTitle} class="lg:h-[70px] h-16" />
+            )
+          }
+          {
+            !logoUrl && (
+              <span class="text-2xl font-bold text-primary" id="logo-text">
+                {siteTitle}
+              </span>
+            )
+          }
+        </a>
+        <!-- Navigation -->
+        <nav class="hidden lg:flex gap-4 items-center">
+          {
+            menuItems.map((item) => (
+              <div class="group relative">
+                <a
+                  href={item.url}
+                  class="nav-link flex items-center gap-1 text-gray-50 active:text-[#41317D] hover:bg-[#41317D] hover:!text-white transition-colors font-bold uppercase tracking-wide text-[12px] p-1"
+                >
+                  {item.label}
+                  {item.children && item.children.length > 0 && (
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      class="group-hover:rotate-180 transition-transform duration-200"
+                    >
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  )}
+                </a>
+
+                {/* Mega Menu Dropdown */}
+                {item.children && item.children.length > 0 && (
+                  <div class="absolute top-full left-0 w-[900px] bg-blue-50 dark:bg-gray-900 shadow-xl border-t-4 border-[#41317D] opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 -translate-x-1/4 z-50 rounded-b-lg overflow-hidden mega-menu-container">
+                    <div class="flex">
+                      {/* Left Sidebar: Submenus */}
+                      <div class="w-1/4 bg-gray-50 dark:bg-gray-800 p-4 border-r dark:border-gray-700 submenu-sidebar transition-all duration-300">
+                        <ul class="space-y-1">
+                          <li>
+                            <a
+                              href={item.url}
+                              class="block px-4 py-2 text-sm font-medium text-[#41317D] bg-[#41317D]/10 rounded-md submenu-item"
+                              data-type="all"
+                            >
+                              Semua
+                            </a>
+                          </li>
+                          {item.children.map((child) => (
+                            <li>
+                              <a
+                                href={child.url}
+                                class="block px-4 py-2 text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-[#41317D] hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-colors submenu-item"
+                                data-type={child.type || "url"}
+                                data-slug={child.value || ""}
+                              >
+                                {child.label}
+                              </a>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      {/* Right Content: Articles Grid */}
+                      <div class="w-3/4 p-6 articles-grid-container transition-all duration-300">
+                        <div
+                          class="mega-menu-slider relative group/slider"
+                          data-category={item.url.split("/").pop()}
+                        >
+                          <div class="overflow-hidden">
+                            <div class="flex transition-transform duration-300 ease-in-out slider-track gap-4">
+                              {recentArticles.map((article) => (
+                                <div
+                                  class="w-[calc(33.333%-11px)] flex-shrink-0 article-card-wrapper"
+                                  data-category-slug={article.category_slug}
+                                >
+                                  <a
+                                    href={`/article/${article.slug}`}
+                                    class="block group/article"
+                                  >
+                                    <div class="aspect-video rounded-lg overflow-hidden mb-3 bg-gray-200 dark:bg-gray-800 relative">
+                                      {article.featured_image ? (
+                                        <img
+                                          src={article.featured_image}
+                                          alt={article.title}
+                                          class="w-full h-full object-cover group-hover/article:scale-105 transition-transform duration-500"
+                                        />
+                                      ) : (
+                                        <div class="flex items-center justify-center h-full text-gray-400 text-xs">
+                                          No Image
+                                        </div>
+                                      )}
+                                    </div>
+                                    <h4 class="font-bold text-sm line-clamp-2 group-hover/article:text-primary transition-colors mb-1">
+                                      {article.title}
+                                    </h4>
+                                  </a>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+
+                          {/* Pagination Controls */}
+                          <div class="flex gap-2 mt-4">
+                            <button class="prev-btn p-1 rounded bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 transition-colors disabled:opacity-50">
+                              <svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                width="16"
+                                height="16"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                              >
+                                <path d="m15 18-6-6 6-6" />
+                              </svg>
+                            </button>
+                            <button class="next-btn p-1 rounded bg-[#41317D] text-white hover:bg-[#41317D]/90 transition-colors disabled:opacity-50">
+                              <svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                width="16"
+                                height="16"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                              >
+                                <path d="m9 18 6-6-6-6" />
+                              </svg>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))
+          }
+        </nav>
+      </div>
+      <!-- Mobile Menu Button & Search -->
+      <div class="flex items-center gap-2">
+        <Search />
+        <button
+          id="hamburger-menu"
+          class="lg:hidden p-2 text-white hover:bg-white/10 rounded-md transition-colors"
+          aria-label="Toggle menu"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="w-6 h-6"
+          >
+            <line x1="4" x2="20" y1="12" y2="12"></line>
+            <line x1="4" x2="20" y1="6" y2="6"></line>
+            <line x1="4" x2="20" y1="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<script>
+  // Mega Menu Slider Logic
+  document.addEventListener("astro:page-load", initMegaMenu);
+  document.addEventListener("DOMContentLoaded", initMegaMenu);
+
+  function initMegaMenu() {
+    // Submenu Hover Logic (Show/Hide Articles Grid & Filter)
+    const megaMenus = document.querySelectorAll(".mega-menu-container");
+
+    megaMenus.forEach((menu) => {
+      const sidebar = menu.querySelector(".submenu-sidebar");
+      const gridContainer = menu.querySelector(".articles-grid-container");
+      const items = menu.querySelectorAll(".submenu-item");
+      const sliderTrack = menu.querySelector(".slider-track");
+      const articleCards = menu.querySelectorAll(".article-card-wrapper");
+
+      // Slider controls for this specific menu
+      const prevBtn = menu.querySelector(".prev-btn");
+      const nextBtn = menu.querySelector(".next-btn");
+
+      let currentIndex = 0;
+      let visibleCards = Array.from(articleCards); // Start with all
+
+      function updateSlider() {
+        if (!sliderTrack) return;
+
+        const itemsPerView = 3;
+        const totalItems = visibleCards.length;
+        const maxIndex = Math.max(0, Math.ceil(totalItems / itemsPerView) - 1);
+
+        // Clamp index
+        if (currentIndex > maxIndex) currentIndex = maxIndex;
+
+        const percentage = currentIndex * 100;
+        (sliderTrack as HTMLElement).style.transform =
+          `translateX(-${percentage}%)`;
+
+        // Update buttons
+        if (prevBtn)
+          (prevBtn as HTMLButtonElement).disabled = currentIndex === 0;
+        if (nextBtn)
+          (nextBtn as HTMLButtonElement).disabled = currentIndex >= maxIndex;
+      }
+
+      // Initialize slider events if not already attached (simple check)
+      if (prevBtn && !(prevBtn as any)._hasListener) {
+        prevBtn.addEventListener("click", (e) => {
+          e.preventDefault();
+          if (currentIndex > 0) {
+            currentIndex--;
+            updateSlider();
+          }
+        });
+        (prevBtn as any)._hasListener = true;
+      }
+
+      if (nextBtn && !(nextBtn as any)._hasListener) {
+        nextBtn.addEventListener("click", (e) => {
+          e.preventDefault();
+          // Recalculate maxIndex based on current visible cards
+          const itemsPerView = 3;
+          const totalItems = visibleCards.length;
+          const maxIndex = Math.max(
+            0,
+            Math.ceil(totalItems / itemsPerView) - 1
+          );
+
+          if (currentIndex < maxIndex) {
+            currentIndex++;
+            updateSlider();
+          }
+        });
+        (nextBtn as any)._hasListener = true;
+      }
+
+      items.forEach((item) => {
+        item.addEventListener("mouseenter", () => {
+          const type = item.getAttribute("data-type");
+          const slug = item.getAttribute("data-slug");
+
+          if (type === "category" || type === "all") {
+            // Show Grid
+            gridContainer?.classList.remove("hidden");
+            gridContainer?.classList.add("w-3/4");
+            sidebar?.classList.remove("w-full");
+            sidebar?.classList.add("w-1/4");
+
+            // Filter Articles
+            visibleCards = [];
+            articleCards.forEach((card) => {
+              const cardCategory = card.getAttribute("data-category-slug");
+              if (type === "all" || cardCategory === slug) {
+                card.classList.remove("hidden");
+                visibleCards.push(card);
+              } else {
+                card.classList.add("hidden");
+              }
+            });
+
+            // Reset slider
+            currentIndex = 0;
+            updateSlider();
+          } else {
+            // Hide Grid
+            gridContainer?.classList.add("hidden");
+            gridContainer?.classList.remove("w-3/4");
+            sidebar?.classList.remove("w-1/4");
+            sidebar?.classList.add("w-full");
+          }
+        });
+      });
+
+      // Initial update
+      updateSlider();
+    });
+  }
+</script>
+
+<!-- Scroll behavior for navbar -->
+<script is:inline>
+  document.addEventListener("DOMContentLoaded", function () {
+    const header = document.getElementById("article-header");
+    const socialBar = document.getElementById("social-bar");
+    const navLinks = document.querySelectorAll(".nav-link");
+    const logoText = document.getElementById("logo-text");
+    const hamburgerMenu = document.getElementById("hamburger-menu");
+    const mobileSearchIcon = document.getElementById("mobile-search-icon");
+    const desktopSearchIcon = document.getElementById("desktop-search-icon");
+
+    // Get all social bar elements
+    const socialBarSpans = socialBar?.querySelectorAll("span");
+    const socialBarLinks = socialBar?.querySelectorAll("a");
+    const socialBarButtons = socialBar?.querySelectorAll("button");
+
+    function updateNavbar() {
+      // Check if dark mode is active
+      const isDarkMode = document.documentElement.classList.contains("dark");
+
+      // Hide/Show social bar based on scroll
+      if (window.scrollY > 50) {
+        // Hide social bar when scrolling
+        if (socialBar) {
+          socialBar.style.opacity = "0";
+          socialBar.style.maxHeight = "0";
+          socialBar.style.overflow = "hidden";
+          socialBar.style.pointerEvents = "none";
+          socialBar.style.transition = "all 0.3s ease-in-out";
+        }
+      } else {
+        // Show social bar at top
+        if (socialBar) {
+          socialBar.style.opacity = "1";
+          socialBar.style.maxHeight = "100px";
+          socialBar.style.overflow = "visible";
+          socialBar.style.pointerEvents = "auto";
+          socialBar.style.transition = "all 0.3s ease-in-out";
+        }
+      }
+
+      if (window.scrollY > 50) {
+        // Scrolled state
+        if (isDarkMode) {
+          // Dark mode: purple background with white text
+          header.classList.add(
+            "bg-[#2D1B69]",
+            "shadow-sm",
+            "border-b",
+            "border-purple-800"
+          );
+          header.classList.remove("bg-transparent", "bg-white");
+
+          // Social bar: dark purple with white text
+          if (socialBar) {
+            socialBar.classList.remove(
+              "bg-transparent",
+              "bg-white",
+              "text-gray-900",
+              "border-b-2",
+              "border-b-white"
+            );
+            socialBar.classList.add("bg-[#2D1B69]", "text-white");
+          }
+
+          // Social bar elements: white
+          socialBarSpans?.forEach((span) => {
+            span.classList.remove("text-gray-900");
+            span.classList.add("text-white");
+          });
+
+          socialBarLinks?.forEach((link) => {
+            link.classList.remove("text-gray-900", "hover:text-gray-600");
+            link.classList.add("text-white", "hover:text-gray-200");
+          });
+
+          socialBarButtons?.forEach((button) => {
+            button.classList.remove("text-gray-900", "hover:text-gray-600");
+            button.classList.add("text-white", "hover:text-gray-200");
+          });
+
+          // Nav links: white
+          navLinks.forEach((link) => {
+            link.classList.remove("text-foreground", "text-gray-900");
+            link.classList.add("text-gray-50");
+          });
+
+          if (logoText) {
+            logoText.classList.remove("text-primary", "text-gray-900");
+            logoText.classList.add("text-white");
+          }
+
+          // Hamburger menu: white in dark mode
+          if (hamburgerMenu) {
+            hamburgerMenu.classList.remove("text-gray-900");
+            hamburgerMenu.classList.add("text-white");
+          }
+
+          // Search icons: white in dark mode
+          if (mobileSearchIcon) {
+            mobileSearchIcon.classList.remove("text-gray-900");
+            mobileSearchIcon.classList.add("text-white");
+          }
+          if (desktopSearchIcon) {
+            desktopSearchIcon.classList.remove("text-gray-900");
+            desktopSearchIcon.classList.add("text-white");
+          }
+        } else {
+          // Light mode: white background with dark text
+          header.classList.add("bg-white", "shadow-sm", "border-b");
+          header.classList.remove(
+            "bg-transparent",
+            "bg-purple-800",
+            "border-purple-800"
+          );
+
+          // Social bar: white with dark text
+          if (socialBar) {
+            socialBar.classList.remove(
+              "bg-transparent",
+              "text-white",
+              "bg-[#2D1B69]"
+            );
+            socialBar.classList.add("bg-white", "text-gray-900");
+          }
+
+          // Social bar elements: dark
+          socialBarSpans?.forEach((span) => {
+            span.classList.remove("text-white");
+            span.classList.add("text-gray-900");
+          });
+
+          socialBarLinks?.forEach((link) => {
+            link.classList.remove("text-white", "hover:text-gray-200");
+            link.classList.add("text-gray-900", "hover:text-gray-600");
+          });
+
+          socialBarButtons?.forEach((button) => {
+            button.classList.remove("text-white", "hover:text-gray-200");
+            button.classList.add("text-gray-900", "hover:text-gray-600");
+          });
+
+          // Nav links: dark
+          navLinks.forEach((link) => {
+            link.classList.remove("text-gray-50", "text-white");
+            link.classList.add("text-foreground");
+          });
+
+          if (logoText) {
+            logoText.classList.remove("text-white");
+            logoText.classList.add("text-primary");
+          }
+
+          // Hamburger menu: dark in light mode
+          if (hamburgerMenu) {
+            hamburgerMenu.classList.remove("text-white");
+            hamburgerMenu.classList.add("text-gray-900");
+          }
+
+          // Search icons: dark in light mode
+          if (mobileSearchIcon) {
+            mobileSearchIcon.classList.remove("text-white");
+            mobileSearchIcon.classList.add("text-gray-900");
+          }
+          if (desktopSearchIcon) {
+            desktopSearchIcon.classList.remove("text-white");
+            desktopSearchIcon.classList.add("text-gray-900");
+          }
+        }
+      } else {
+        // At top - transparent with white text (both modes)
+        header.classList.remove(
+          "bg-white",
+          "bg-[#2D1B69]",
+          "shadow-sm",
+          "border-b",
+          "border-purple-800"
+        );
+        header.classList.add("bg-transparent");
+
+        // Social bar: transparent with white text
+        if (socialBar) {
+          socialBar.classList.remove(
+            "bg-white",
+            "text-gray-900",
+            "bg-[#2D1B69]"
+          );
+          socialBar.classList.add("bg-transparent", "text-white");
+        }
+
+        // Social bar elements: white
+        socialBarSpans?.forEach((span) => {
+          span.classList.remove("text-gray-900");
+          span.classList.add("text-white");
+        });
+
+        socialBarLinks?.forEach((link) => {
+          link.classList.remove("text-gray-900", "hover:text-gray-600");
+          link.classList.add("text-white", "hover:text-gray-200");
+        });
+
+        socialBarButtons?.forEach((button) => {
+          button.classList.remove("text-gray-900", "hover:text-gray-600");
+          button.classList.add("text-white", "hover:text-gray-200");
+        });
+
+        // Nav links: white
+        navLinks.forEach((link) => {
+          link.classList.remove("text-foreground", "text-gray-900");
+          link.classList.add("text-gray-50");
+        });
+
+        if (logoText) {
+          logoText.classList.remove("text-primary", "text-gray-900");
+          logoText.classList.add("text-white");
+        }
+
+        // Hamburger menu: white when transparent
+        if (hamburgerMenu) {
+          hamburgerMenu.classList.remove("text-gray-900");
+          hamburgerMenu.classList.add("text-white");
+        }
+
+        // Search icons: white when transparent
+        if (mobileSearchIcon) {
+          mobileSearchIcon.classList.remove("text-gray-900");
+          mobileSearchIcon.classList.add("text-white");
+        }
+        if (desktopSearchIcon) {
+          desktopSearchIcon.classList.remove("text-gray-900");
+          desktopSearchIcon.classList.add("text-white");
+        }
+      }
+    }
+
+    // Listen to scroll events
+    window.addEventListener("scroll", updateNavbar);
+
+    // Listen to theme changes
+    const observer = new MutationObserver(updateNavbar);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+
+    // Initial call
+    updateNavbar();
+  });
+</script>

@@ -1,0 +1,305 @@
+---
+import LayoutArticle from "@/layouts/LayoutArticle.astro";
+import Breadcrumb from "@/components/USER/Breadcrumb.astro";
+import ArticleMeta from "@/components/USER/ArticleMeta.astro";
+import PopularArticles from "@/components/USER/PopularArticles.astro";
+import BookPromo from "@/components/USER/BookPromo.astro";
+import CategoryArticlesList from "@/components/USER/CategoryArticlesList.astro";
+import Share from "@/components/USER/Share.astro";
+import { getDB } from "@/lib/db";
+import { processArticleContent } from "@/lib/related-articles";
+
+const { slug } = Astro.params;
+const pool = await getDB();
+let article = null;
+let processedContent = "";
+
+if (pool) {
+  const [rows] = await pool.query(
+    `
+        SELECT articles.*, 
+               categories.name as category_name, 
+               categories.slug as category_slug, 
+               authors.name as author_name,
+               authors.email as author_email,
+               authors.photo as author_photo,
+               authors.bio as author_bio
+        FROM articles 
+        LEFT JOIN categories ON articles.category_id = categories.id 
+        LEFT JOIN authors ON articles.author_id = authors.id
+        WHERE articles.slug = ? AND status = 'published'
+    `,
+    [slug]
+  );
+
+  if (rows.length > 0) {
+    article = rows[0];
+
+    // Process content with auto-injected related articles
+    processedContent = await processArticleContent(pool, {
+      id: article.id,
+      content: article.content,
+      category_id: article.category_id,
+      tags: article.tags,
+    });
+
+    // Increment views
+    await pool.query("UPDATE articles SET views = views + 1 WHERE id = ?", [
+      article.id,
+    ]);
+  }
+}
+
+if (!article) {
+  return Astro.redirect("/404");
+}
+
+// Breadcrumb items
+const breadcrumbItems = [
+  { label: "Beranda", url: "/" },
+  { label: article.category_name, url: `/category/${article.category_slug}` },
+  { label: article.title },
+];
+---
+
+<LayoutArticle
+  title={article.title}
+  description={article.meta_description || article.excerpt}
+  image={article.featured_image}
+  author={article.author_name}
+  publishDate={article.created_at}
+>
+  <!-- Hero Section with Background Image -->
+  <div class="relative w-full pt-28 md:pt-28 overflow-hidden">
+    <!-- Background Image Layer -->
+    <div
+      class="absolute inset-0 bg-cover bg-center bg-no-repeat"
+      style={`background-image: url('${article.featured_image}');`}
+    >
+      <!-- Gradient Overlay: Blue to Purple -->
+      <div
+        class="absolute inset-0 bg-gradient-to-b from-[#5B5C9D]/90 to-indigo-950/90"
+      >
+      </div>
+    </div>
+
+    <!-- Content -->
+    <div class="relative z-10 max-w-full mx-auto px-5 lg:px-20">
+      <!-- Breadcrumb -->
+      <nav
+        class="flex flex-wrap items-center gap-2 text-[13px] text-white/90 mb-6 pt-14 md:pt-12"
+      >
+        <a href="/" class="hover:text-yellow-300 transition-colors">Beranda</a>
+        <span>›</span>
+        <a
+          href={`/category/${article.category_slug}`}
+          class="hover:text-yellow-300 transition-colors"
+          >{article.category_name}</a
+        >
+        <span>›</span>
+        <span class="hover:text-yellow-300 transition-colors"
+          >{article.title}</span
+        >
+
+        <!-- <span class="text-white/70">Tafsir Ayat Ahkam</span> -->
+      </nav>
+
+      <!-- Article Title -->
+      <h1
+        class="text-xl md:text-2xl lg:text-4xl font-bold text-white mb-6 max-w-4xl leading-tight drop-shadow-lg"
+      >
+        {article.title}
+      </h1>
+
+      <!-- Author Meta -->
+      <div class="flex items-center gap-4 text-white mb-8">
+        <div class="flex items-center gap-3">
+          <!-- Author Photo/Avatar -->
+          {
+            article.author_photo ? (
+              <img
+                src={article.author_photo}
+                alt={article.author_name || "Author"}
+                class="w-12 h-12 rounded-full object-cover border-2 border-white/30 backdrop-blur-sm"
+              />
+            ) : (
+              <div class="w-12 h-12 rounded-full bg-white/20 flex items-center justify-center text-white font-semibold text-lg backdrop-blur-sm border-2 border-white/30">
+                {article.author_name
+                  ? article.author_name.charAt(0).toUpperCase()
+                  : "A"}
+              </div>
+            )
+          }
+          <div>
+            <p class="font-semibold">{article.author_name || "Admin"}</p>
+
+            <p class="text-xs text-white/70">
+              diterbitkan pada {
+                new Date(article.created_at).toLocaleDateString("id-ID", {
+                  day: "2-digit",
+                  month: "2-digit",
+                  year: "numeric",
+                })
+              }
+            </p>
+          </div>
+        </div>
+      </div>
+      <!-- banner  -->
+      <div class="w-full lg:px-10">
+        <div class="w-full rounded-t-lg overflow-hidden shadow-2xl">
+          <img
+            class="w-full h-full object-cover"
+            src={article.featured_image}
+            alt={article.title}
+          />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <div class="bg-white dark:bg-gray-900">
+    <div class="max-w-full mx-auto px-5 lg:px-20 py-12">
+      <!-- Main Content Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <!-- Main Article Content -->
+        <article class="lg:col-span-9">
+          <!-- Featured Image in Content (only if no hero image) -->
+          {
+            !article.featured_image && (
+              <div class="aspect-video flex rounded-t-xl overflow-hidden shadow-lg mb-1 bg-gray-200 dark:bg-gray-800">
+                <img
+                  src={article.featured_image}
+                  alt={article.title}
+                  class="w-full h-[300px] object-cover"
+                />
+              </div>
+            )
+          }
+
+          <!-- Article Content -->
+          <div
+            class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border dark:border-gray-700 p-2 lg:p-4"
+          >
+            <!-- Content with Justification -->
+            <div
+              class="prose prose-lg dark:prose-invert max-w-none arabic-content
+              prose-headings:font-bold prose-headings:text-gray-900 dark:prose-headings:text-gray-100
+              prose-p:text-gray-700 dark:prose-p:text-gray-300 prose-p:leading-relaxed prose-p:text-justify
+              prose-a:text-[#5B5C9D] prose-a:no-underline hover:prose-a:underline
+              prose-strong:text-gray-900 dark:prose-strong:text-gray-100
+            
+              prose-blockquote:border-l-4 prose-blockquote:border-[#5B5C9D] prose-blockquote:bg-gray-50 dark:prose-blockquote:bg-gray-700/50 prose-blockquote:p-4 prose-blockquote:italic
+              prose-code:bg-gray-100 dark:prose-code:bg-gray-700 prose-code:px-1 prose-code:py-0.5 prose-code:rounded"
+            >
+              <Fragment set:html={processedContent} />
+            </div>
+          </div>
+
+          <style is:global>
+            /* Load Arabic fonts from Google */
+            @font-face {
+              font-family: "Amiri";
+              font-style: normal;
+              font-weight: 400;
+              src: url(https://fonts.gstatic.com/s/amiri/v27/J7aRnpd8CGxBHqUpvrIw74NL.woff2)
+                format("woff2");
+            }
+
+            @font-face {
+              font-family: "Scheherazade New";
+              font-style: normal;
+              font-weight: 400;
+              src: url(https://fonts.gstatic.com/s/scheherazadenew/v15/4UaZrFhTvxVnHDvUkUiHg8jprP4DCwNsOl4p5Is.woff2)
+                format("woff2");
+            }
+
+            /* 1. Default fallback (General text) */
+            .arabic-content,
+            .arabic-content *,
+            .prose.arabic-content,
+            .prose.arabic-content *,
+            article .arabic-content,
+            article .arabic-content * {
+              /* Latin priority, fallback to Arabic */
+              font-family:
+                Inter,
+                -apple-system,
+                BlinkMacSystemFont,
+                "Segoe UI",
+                Roboto,
+                sans-serif,
+                "Amiri",
+                "Scheherazade New" !important;
+              line-height: 1.8;
+              font-size: 1.05rem !important; /* Slightly smaller base font */
+            }
+
+            /* 2. Exclude "Baca Juga" from font-size reduction */
+            .arabic-content .baca-juga,
+            .prose .baca-juga,
+            .baca-juga {
+              font-size: 1.125rem !important; /* Keep original size (text-lg) */
+            }
+
+            /* 2. Manual Selection Override (Manually selected in Admin) */
+            /* These must come AFTER general selectors to take precedence */
+            .arabic-content .ql-font-amiri,
+            .prose .ql-font-amiri,
+            .ql-font-amiri {
+              font-family: "Amiri", serif !important;
+              line-height: 2.4 !important;
+              font-size: 1.25em !important;
+            }
+
+            .arabic-content .ql-font-scheherazade,
+            .prose .ql-font-scheherazade,
+            .ql-font-scheherazade {
+              font-family: "Scheherazade New", serif !important;
+              line-height: 2.2 !important;
+              font-size: 1.25em !important;
+            }
+
+            .arabic-content .ql-font-inter,
+            .prose .ql-font-inter,
+            .ql-font-inter {
+              font-family: Inter, sans-serif !important;
+              line-height: 1.6 !important;
+              font-size: 1em !important;
+            }
+
+            /* Better rendering for Arabic */
+            .arabic-content,
+            .prose.arabic-content {
+              text-rendering: optimizeLegibility !important;
+              -webkit-font-smoothing: antialiased !important;
+              -moz-osx-font-smoothing: grayscale !important;
+            }
+
+            /* Headings adjustments */
+            article .prose.prose-lg.arabic-content h1,
+            article .prose.prose-lg.arabic-content h2,
+            article .prose.prose-lg.arabic-content h3 {
+              line-height: 1.4 !important;
+            }
+          </style>
+
+          <!-- Share Buttons -->
+          <Share
+            url={`${Astro.url.origin}/article/${article.slug}`}
+            title={article.title}
+            description={article.excerpt}
+          />
+        </article>
+
+        <!-- Sidebar -->
+        <aside class="lg:col-span-3 space-y-4">
+          <BookPromo />
+          <PopularArticles />
+          <CategoryArticlesList />
+        </aside>
+      </div>
+    </div>
+  </div>
+</LayoutArticle>

@@ -1,0 +1,239 @@
+---
+import MainLayout from "@/layouts/MainLayout.astro";
+import { getDB } from "@/lib/db";
+
+const query = Astro.url.searchParams.get("q") || "";
+const pool = await getDB();
+
+let articles = [];
+let pages = [];
+let total = 0;
+
+if (pool && query.trim().length >= 2) {
+  const searchTerm = `%${query}%`;
+
+  // Search articles
+  const [articleRows] = await pool.query(
+    `SELECT articles.*, 
+            categories.name as category_name, 
+            categories.slug as category_slug,
+            articles.meta_description as excerpt
+     FROM articles 
+     LEFT JOIN categories ON articles.category_id = categories.id
+     WHERE articles.status = 'published' 
+     AND (articles.title LIKE ? OR articles.content LIKE ?)
+     ORDER BY articles.created_at DESC
+     LIMIT 20`,
+    [searchTerm, searchTerm]
+  );
+  articles = articleRows || [];
+
+  // Search pages
+  const [pageRows] = await pool.query(
+    `SELECT * FROM pages 
+     WHERE status = 'published' 
+     AND (title LIKE ? OR content LIKE ?)
+     ORDER BY title ASC
+     LIMIT 20`,
+    [searchTerm, searchTerm]
+  );
+  pages = pageRows || [];
+
+  total = articles.length + pages.length;
+}
+---
+
+<MainLayout title={`Hasil Pencarian: ${query}`}>
+  <div class="bg-gray-50 dark:bg-gray-900 min-h-screen py-12">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <!-- Search Header -->
+      <div class="mb-8">
+        <h1 class="text-3xl font-bold text-gray-900 dark:text-gray-100 mb-2">
+          Hasil Pencarian
+        </h1>
+        <p class="text-gray-600 dark:text-gray-400">
+          Menampilkan hasil untuk: <span class="font-semibold text-[#41317D]"
+            >"{query}"</span
+          >
+        </p>
+        {
+          total > 0 && (
+            <p class="text-sm text-gray-500 dark:text-gray-400 mt-2">
+              Ditemukan {total} hasil
+            </p>
+          )
+        }
+      </div>
+
+      <!-- Search Results -->
+      {
+        total === 0 ? (
+          <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-12 text-center">
+            <svg
+              class="w-20 h-20 mx-auto mb-4 text-gray-400"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+              />
+            </svg>
+            <h2 class="text-2xl font-bold text-gray-700 dark:text-gray-300 mb-2">
+              Tidak Ada Hasil
+            </h2>
+            <p class="text-gray-500 dark:text-gray-400 mb-6">
+              Maaf, tidak ada artikel atau halaman yang cocok dengan pencarian
+              Anda.
+            </p>
+            <a
+              href="/"
+              class="inline-block px-6 py-3 bg-[#41317D] text-white rounded-lg hover:bg-[#41317D]/90 transition-colors"
+            >
+              Kembali ke Beranda
+            </a>
+          </div>
+        ) : (
+          <div class="space-y-8">
+            {/* Articles Section */}
+            {articles.length > 0 && (
+              <div>
+                <h2 class="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-4 flex items-center gap-2">
+                  <svg
+                    class="w-6 h-6 text-[#41317D]"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z"
+                    />
+                  </svg>
+                  Artikel ({articles.length})
+                </h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {articles.map((article) => (
+                    <a
+                      href={`/article/${article.slug}`}
+                      class="bg-white dark:bg-gray-800 rounded-lg shadow-sm hover:shadow-md transition-shadow overflow-hidden group"
+                    >
+                      {article.featured_image && (
+                        <div class="aspect-video overflow-hidden">
+                          <img
+                            src={article.featured_image}
+                            alt={article.title}
+                            class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          />
+                        </div>
+                      )}
+                      <div class="p-5">
+                        {article.category_name && (
+                          <span class="inline-block px-3 py-1 text-xs font-semibold text-[#41317D] bg-[#41317D]/10 rounded-full mb-2">
+                            {article.category_name}
+                          </span>
+                        )}
+                        <h3 class="font-bold text-lg text-gray-900 dark:text-gray-100 mb-2 line-clamp-2 group-hover:text-[#41317D] transition-colors">
+                          {article.title}
+                        </h3>
+                        {article.excerpt && (
+                          <p class="text-sm text-gray-600 dark:text-gray-400 line-clamp-3 mb-3">
+                            {article.excerpt}
+                          </p>
+                        )}
+                        <p class="text-xs text-gray-500 dark:text-gray-400">
+                          {new Date(article.created_at).toLocaleDateString(
+                            "id-ID",
+                            {
+                              day: "numeric",
+                              month: "long",
+                              year: "numeric",
+                            }
+                          )}
+                        </p>
+                      </div>
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Pages Section */}
+            {pages.length > 0 && (
+              <div>
+                <h2 class="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-4 flex items-center gap-2">
+                  <svg
+                    class="w-6 h-6 text-[#41317D]"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                    />
+                  </svg>
+                  Halaman ({pages.length})
+                </h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {pages.map((page) => (
+                    <a
+                      href={`/${page.slug}`}
+                      class="bg-white dark:bg-gray-800 rounded-lg shadow-sm hover:shadow-md transition-shadow p-6 group"
+                    >
+                      <div class="flex items-start gap-4">
+                        <div class="w-16 h-16 bg-[#41317D]/10 rounded-lg flex items-center justify-center flex-shrink-0">
+                          <svg
+                            class="w-8 h-8 text-[#41317D]"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                          >
+                            <path
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                              stroke-width="2"
+                              d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                            />
+                          </svg>
+                        </div>
+                        <div class="flex-1">
+                          <h3 class="font-bold text-lg text-gray-900 dark:text-gray-100 mb-1 group-hover:text-[#41317D] transition-colors">
+                            {page.title}
+                          </h3>
+                          <p class="text-sm text-gray-500 dark:text-gray-400">
+                            Halaman Statis
+                          </p>
+                        </div>
+                        <svg
+                          class="w-5 h-5 text-gray-400 group-hover:text-[#41317D] transition-colors"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M9 5l7 7-7 7"
+                          />
+                        </svg>
+                      </div>
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )
+      }
+    </div>
+  </div>
+</MainLayout>

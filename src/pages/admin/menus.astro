@@ -1,0 +1,1048 @@
+---
+import AdminLayout from "@/layouts/AdminLayout.astro";
+import Card from "@/components/ui/Card.astro";
+import CardHeader from "@/components/ui/CardHeader.astro";
+import CardTitle from "@/components/ui/CardTitle.astro";
+import CardContent from "@/components/ui/CardContent.astro";
+import Button from "@/components/ui/Button.astro";
+import Input from "@/components/ui/Input.astro";
+import Label from "@/components/ui/Label.astro";
+import { getDB } from "@/lib/db";
+
+const pool = await getDB();
+let mainMenu = [];
+let footerMenu = [];
+let articles = [];
+let pages = [];
+let categories = [];
+
+if (pool) {
+  const [rows] = await pool.query(
+    'SELECT key_name, value FROM settings WHERE key_name IN ("main_menu", "footer_menu")'
+  );
+  rows.forEach((row) => {
+    try {
+      if (row.key_name === "main_menu") mainMenu = JSON.parse(row.value);
+      if (row.key_name === "footer_menu") footerMenu = JSON.parse(row.value);
+    } catch (e) {
+      console.error("Error parsing menu", e);
+    }
+  });
+
+  // Fetch articles and pages
+  const [articleRows] = await pool.query(
+    "SELECT id, title, slug FROM articles WHERE status = 'published' ORDER BY created_at DESC"
+  );
+  articles = articleRows;
+
+  const [pageRows] = await pool.query(
+    "SELECT id, title, slug FROM pages ORDER BY title"
+  );
+  pages = pageRows;
+
+  const [categoryRows] = await pool.query(
+    "SELECT id, name, slug FROM categories ORDER BY name"
+  );
+  categories = categoryRows;
+}
+---
+
+<link
+  href="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/css/tom-select.css"
+  rel="stylesheet"
+/>
+<script
+  src="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/js/tom-select.complete.min.js"
+  is:inline></script>
+
+<style is:global>
+  /* Tom Select Dark Mode Overrides */
+  .dark .ts-control,
+  .dark .ts-control input {
+    background-color: hsl(var(--background));
+    border-color: hsl(var(--input));
+    color: hsl(var(--foreground));
+  }
+  .dark .ts-dropdown {
+    background-color: hsl(var(--popover));
+    border-color: hsl(var(--border));
+    color: hsl(var(--popover-foreground));
+  }
+  .dark .ts-dropdown .option {
+    color: hsl(var(--foreground));
+  }
+  .dark .ts-dropdown .option:hover,
+  .dark .ts-dropdown .option.active,
+  .dark .ts-dropdown .selected {
+    background-color: hsl(var(--accent));
+    color: hsl(var(--accent-foreground));
+  }
+  .dark .ts-control .item {
+    color: hsl(var(--foreground));
+  }
+  .dark .ts-wrapper.single .ts-control {
+    background-image: none;
+  }
+</style>
+
+<AdminLayout title="Menu Management">
+  <div class="flex justify-between items-center mb-6">
+    <h1 class="text-3xl font-bold">Menu Management</h1>
+    <Button id="save-all-menus" variant="default">Save Changes</Button>
+  </div>
+
+  <div class="grid md:grid-cols-3 gap-6">
+    <!-- Add Item Column -->
+    <div class="md:col-span-1">
+      <Card>
+        <CardHeader>
+          <CardTitle>Add Menu Item</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form id="add-item-form" class="space-y-4">
+            <div class="space-y-2">
+              <Label htmlFor="label">Label</Label>
+              <Input id="label" name="label" required placeholder="e.g. Home" />
+            </div>
+            <div class="space-y-2">
+              <Label htmlFor="type">Type</Label>
+              <select
+                id="type"
+                name="type"
+                class="tom-select"
+                autocomplete="off"
+              >
+                <option value="url">Custom URL</option>
+                <option value="article">Article</option>
+                <option value="page">Page</option>
+                <option value="category">Category</option>
+              </select>
+            </div>
+
+            <div id="url-container" class="space-y-2">
+              <Label htmlFor="url">URL</Label>
+              <Input id="url" name="url" placeholder="e.g. / or https://..." />
+            </div>
+
+            <div id="article-container" class="space-y-2 hidden">
+              <Label htmlFor="article-select">Select Article</Label>
+              <select
+                id="article-select"
+                class="tom-select"
+                autocomplete="off"
+                placeholder="Search for an article..."
+              >
+                <option value="">-- Select Article --</option>
+              </select>
+            </div>
+
+            <div id="page-container" class="space-y-2 hidden">
+              <Label htmlFor="page-select">Select Page</Label>
+              <select
+                id="page-select"
+                class="tom-select"
+                autocomplete="off"
+                placeholder="Search for a page..."
+              >
+                <option value="">-- Select Page --</option>
+              </select>
+            </div>
+
+            <div id="category-container" class="space-y-2 hidden">
+              <Label htmlFor="category-select">Select Category</Label>
+              <select
+                id="category-select"
+                class="tom-select"
+                autocomplete="off"
+                placeholder="Search for a category..."
+              >
+                <option value="">-- Select Category --</option>
+              </select>
+            </div>
+            <div class="space-y-2">
+              <Label htmlFor="target-menu">Add to</Label>
+              <select
+                id="target-menu"
+                name="target-menu"
+                class="tom-select"
+                autocomplete="off"
+              >
+                <option value="main">Main Menu</option>
+                <option value="footer">Footer Menu</option>
+              </select>
+            </div>
+            <Button type="submit" class="w-full">Add Item</Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      <div class="mt-6 p-4 bg-blue-50 text-blue-800 rounded-lg text-sm">
+        <p class="font-semibold mb-1">Instructions:</p>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>Drag items to reorder.</li>
+          <li>
+            Drag an item slightly to the right under another item to nest it
+            (create a submenu).
+          </li>
+          <li>Click "Save Changes" to apply updates.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Menus Column -->
+    <div class="md:col-span-2 space-y-6">
+      <!-- Main Menu -->
+      <Card>
+        <CardHeader
+          class="cursor-pointer flex flex-row items-center justify-between"
+          onclick="toggleMenu('main-menu-content', 'main-menu-icon')"
+        >
+          <CardTitle>Top Navbar Menu</CardTitle>
+          <svg
+            id="main-menu-icon"
+            xmlns="http://www.w3.org/2000/svg"
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="transition-transform duration-200"
+            ><polyline points="6 9 12 15 18 9"></polyline></svg
+          >
+        </CardHeader>
+        <CardContent id="main-menu-content" class="">
+          <div class="menu-container" id="main-menu-container">
+            <ul
+              class="sortable-list space-y-2 min-h-[50px] max-h-[500px] overflow-y-auto p-2 border border-dashed rounded-md"
+              id="main-menu-list"
+            >
+              <!-- Items will be injected here -->
+            </ul>
+          </div>
+        </CardContent>
+      </Card>
+
+      <!-- Footer Menu -->
+      <Card>
+        <CardHeader
+          class="cursor-pointer flex flex-row items-center justify-between"
+          onclick="toggleMenu('footer-menu-content', 'footer-menu-icon')"
+        >
+          <CardTitle>Footer Menu</CardTitle>
+          <svg
+            id="footer-menu-icon"
+            xmlns="http://www.w3.org/2000/svg"
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="transition-transform duration-200"
+            ><polyline points="6 9 12 15 18 9"></polyline></svg
+          >
+        </CardHeader>
+        <CardContent id="footer-menu-content" class="">
+          <div class="menu-container" id="footer-menu-container">
+            <ul
+              class="sortable-list space-y-2 min-h-[50px] max-h-[500px] overflow-y-auto p-2 border border-dashed rounded-md"
+              id="footer-menu-list"
+            >
+              <!-- Items will be injected here -->
+            </ul>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  </div>
+
+  <div
+    id="menu-data"
+    data-initial-main={JSON.stringify(mainMenu)}
+    data-initial-footer={JSON.stringify(footerMenu)}
+    data-articles={JSON.stringify(articles)}
+    data-pages={JSON.stringify(pages)}
+    data-categories={JSON.stringify(categories)}
+    class="hidden"
+  >
+  </div>
+
+  <!-- Edit Modal -->
+  <div
+    id="edit-modal"
+    class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50"
+  >
+    <div
+      class="bg-background border border-border rounded-lg p-6 w-full max-w-md shadow-xl"
+    >
+      <h3 class="text-lg font-bold mb-4">Edit Menu Item</h3>
+      <form id="edit-form" class="space-y-4">
+        <input type="hidden" id="edit-id" />
+        <div class="space-y-2">
+          <Label htmlFor="edit-label">Label</Label>
+          <Input id="edit-label" name="label" required />
+        </div>
+
+        <div class="space-y-2">
+          <Label htmlFor="edit-type">Type</Label>
+          <select
+            id="edit-type"
+            name="type"
+            class="tom-select"
+            autocomplete="off"
+          >
+            <option value="url">Custom URL</option>
+            <option value="article">Article</option>
+            <option value="page">Page</option>
+            <option value="category">Category</option>
+          </select>
+        </div>
+
+        <div id="edit-url-container" class="space-y-2">
+          <Label htmlFor="edit-url">URL</Label>
+          <Input id="edit-url" name="url" required />
+        </div>
+
+        <div id="edit-article-container" class="space-y-2 hidden">
+          <Label htmlFor="edit-article-select">Select Article</Label>
+          <select
+            id="edit-article-select"
+            class="tom-select"
+            autocomplete="off"
+            placeholder="Search for an article..."
+          >
+            <option value="">-- Select Article --</option>
+          </select>
+        </div>
+
+        <div id="edit-page-container" class="space-y-2 hidden">
+          <Label htmlFor="edit-page-select">Select Page</Label>
+          <select
+            id="edit-page-select"
+            class="tom-select"
+            autocomplete="off"
+            placeholder="Search for a page..."
+          >
+            <option value="">-- Select Page --</option>
+          </select>
+        </div>
+
+        <div id="edit-category-container" class="space-y-2 hidden">
+          <Label htmlFor="edit-category-select">Select Category</Label>
+          <select
+            id="edit-category-select"
+            class="tom-select"
+            autocomplete="off"
+            placeholder="Search for a category..."
+          >
+            <option value="">-- Select Category --</option>
+          </select>
+        </div>
+        <div class="flex justify-end gap-2 mt-4">
+          <Button type="button" variant="secondary" id="cancel-edit"
+            >Cancel</Button
+          >
+          <Button type="submit">Save Changes</Button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Template for Menu Item -->
+  <template id="menu-item-template">
+    <li
+      class="menu-item group bg-card border border-border rounded-md mb-2"
+      data-id=""
+    >
+      <div
+        class="menu-item-content flex justify-between items-center p-3 cursor-move hover:bg-accent"
+      >
+        <div class="flex items-center gap-2">
+          <span
+            class="drag-handle text-muted-foreground cursor-grab active:cursor-grabbing p-1 hover:bg-accent rounded"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              ><line x1="3" y1="12" x2="21" y2="12"></line><line
+                x1="3"
+                y1="6"
+                x2="21"
+                y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg
+            >
+          </span>
+          <div>
+            <span class="item-label font-medium block text-sm"></span>
+            <span class="item-url text-xs text-muted-foreground block"></span>
+          </div>
+        </div>
+        <div
+          class="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity"
+        >
+          <button
+            type="button"
+            class="text-blue-600 hover:text-blue-800 text-xs edit-btn px-2 py-1 rounded hover:bg-blue-50"
+            >Edit</button
+          >
+          <button
+            type="button"
+            class="text-red-600 hover:text-red-800 text-xs delete-btn px-2 py-1 rounded hover:bg-red-50"
+            >Delete</button
+          >
+        </div>
+      </div>
+      <ul
+        class="submenu pl-8 pr-2 pb-2 min-h-[5px] space-y-2 border-l-2 border-gray-100 ml-4 transition-all duration-200"
+      >
+      </ul>
+    </li>
+  </template>
+
+  <script>
+    import Sortable from "sortablejs";
+
+    // Read initial state from DOM
+    const dataEl = document.getElementById("menu-data");
+    const initialMain = JSON.parse(dataEl?.dataset.initialMain || "[]");
+    const initialFooter = JSON.parse(dataEl?.dataset.initialFooter || "[]");
+
+    // State
+    let menus = {
+      main: initialMain,
+      footer: initialFooter,
+    };
+    let currentEditItem = null;
+
+    // DOM Elements
+    const form = document.getElementById("add-item-form");
+    const typeSelect = document.getElementById("type");
+    const urlContainer = document.getElementById("url-container");
+    const articleContainer = document.getElementById("article-container");
+    const pageContainer = document.getElementById("page-container");
+    const categoryContainer = document.getElementById("category-container");
+    const urlInput = document.getElementById("url");
+    const articleSelect = document.getElementById("article-select");
+    const pageSelect = document.getElementById("page-select");
+    const categorySelect = document.getElementById("category-select");
+    const targetSelect = document.getElementById("target-menu");
+
+    const mainList = document.getElementById("main-menu-list");
+    const footerList = document.getElementById("footer-menu-list");
+    const template = document.getElementById("menu-item-template");
+    const saveBtn = document.getElementById("save-all-menus");
+
+    // Modal Elements
+    const editModal = document.getElementById("edit-modal");
+    const editForm = document.getElementById("edit-form");
+    const editLabelInput = document.getElementById("edit-label");
+    const editUrlInput = document.getElementById("edit-url");
+    const cancelEditBtn = document.getElementById("cancel-edit");
+    function init() {
+      // Populate selects
+      const articles = JSON.parse(dataEl?.dataset.articles || "[]");
+      const pages = JSON.parse(dataEl?.dataset.pages || "[]");
+      const categories = JSON.parse(dataEl?.dataset.categories || "[]");
+
+      // Initialize Tom Selects
+      let articleTom, pageTom, categoryTom, typeTom, targetTom;
+
+      if (typeSelect) {
+        typeTom = new TomSelect(typeSelect, {
+          create: false,
+          sortField: { field: "text", direction: "asc" },
+          onChange: (value) => {
+            urlContainer.classList.add("hidden");
+            articleContainer.classList.add("hidden");
+            pageContainer.classList.add("hidden");
+            categoryContainer.classList.add("hidden");
+
+            if (value === "url") urlContainer.classList.remove("hidden");
+            if (value === "article")
+              articleContainer.classList.remove("hidden");
+            if (value === "page") pageContainer.classList.remove("hidden");
+            if (value === "category")
+              categoryContainer.classList.remove("hidden");
+          },
+        });
+      }
+
+      if (targetSelect) {
+        targetTom = new TomSelect(targetSelect, {
+          create: false,
+          sortField: { field: "text", direction: "asc" },
+        });
+      }
+
+      if (articleSelect) {
+        // Add options first
+        articles.forEach((a) => {
+          const opt = document.createElement("option");
+          opt.value = a.slug;
+          opt.textContent = a.title;
+          articleSelect.appendChild(opt);
+        });
+
+        articleTom = new TomSelect(articleSelect, {
+          create: false,
+          sortField: { field: "text", direction: "asc" },
+          placeholder: "Search for an article...",
+        });
+      }
+
+      if (pageSelect) {
+        pages.forEach((p) => {
+          const opt = document.createElement("option");
+          opt.value = p.slug;
+          opt.textContent = p.title;
+          pageSelect.appendChild(opt);
+        });
+
+        pageTom = new TomSelect(pageSelect, {
+          create: false,
+          sortField: { field: "text", direction: "asc" },
+          placeholder: "Search for a page...",
+        });
+      }
+
+      if (categorySelect) {
+        categories.forEach((c) => {
+          const opt = document.createElement("option");
+          opt.value = c.slug;
+          opt.textContent = c.name;
+          categorySelect.appendChild(opt);
+        });
+
+        categoryTom = new TomSelect(categorySelect, {
+          create: false,
+          sortField: { field: "text", direction: "asc" },
+          placeholder: "Search for a category...",
+        });
+      }
+
+      if (mainList) renderMenu("main", menus.main, mainList);
+      if (footerList) renderMenu("footer", menus.footer, footerList);
+      if (mainList) setupSortable(mainList);
+      if (footerList) setupSortable(footerList);
+
+      // Initialize Edit Modal TomSelects
+      initEditModalTomSelects(articles, pages, categories);
+    }
+
+    // Edit Modal TomSelect Instances
+    let editTypeTom, editArticleTom, editPageTom, editCategoryTom;
+
+    function initEditModalTomSelects(articles, pages, categories) {
+      const editTypeSelect = document.getElementById("edit-type");
+      const editArticleSelect = document.getElementById("edit-article-select");
+      const editPageSelect = document.getElementById("edit-page-select");
+      const editCategorySelect = document.getElementById(
+        "edit-category-select"
+      );
+
+      const editUrlContainer = document.getElementById("edit-url-container");
+      const editArticleContainer = document.getElementById(
+        "edit-article-container"
+      );
+      const editPageContainer = document.getElementById("edit-page-container");
+      const editCategoryContainer = document.getElementById(
+        "edit-category-container"
+      );
+
+      if (editTypeSelect) {
+        editTypeTom = new TomSelect(editTypeSelect, {
+          create: false,
+          sortField: { field: "text", direction: "asc" },
+          onChange: (value) => {
+            editUrlContainer.classList.add("hidden");
+            editArticleContainer.classList.add("hidden");
+            editPageContainer.classList.add("hidden");
+            editCategoryContainer.classList.add("hidden");
+
+            if (value === "url") editUrlContainer.classList.remove("hidden");
+            if (value === "article")
+              editArticleContainer.classList.remove("hidden");
+            if (value === "page") editPageContainer.classList.remove("hidden");
+            if (value === "category")
+              editCategoryContainer.classList.remove("hidden");
+          },
+        });
+      }
+
+      if (editArticleSelect) {
+        articles.forEach((a) => {
+          const opt = document.createElement("option");
+          opt.value = a.slug;
+          opt.textContent = a.title;
+          editArticleSelect.appendChild(opt);
+        });
+        editArticleTom = new TomSelect(editArticleSelect, {
+          create: false,
+          sortField: { field: "text", direction: "asc" },
+          placeholder: "Search for an article...",
+        });
+      }
+
+      if (editPageSelect) {
+        pages.forEach((p) => {
+          const opt = document.createElement("option");
+          opt.value = p.slug;
+          opt.textContent = p.title;
+          editPageSelect.appendChild(opt);
+        });
+        editPageTom = new TomSelect(editPageSelect, {
+          create: false,
+          sortField: { field: "text", direction: "asc" },
+          placeholder: "Search for a page...",
+        });
+      }
+
+      if (editCategorySelect) {
+        categories.forEach((c) => {
+          const opt = document.createElement("option");
+          opt.value = c.slug;
+          opt.textContent = c.name;
+          editCategorySelect.appendChild(opt);
+        });
+        editCategoryTom = new TomSelect(editCategorySelect, {
+          create: false,
+          sortField: { field: "text", direction: "asc" },
+          placeholder: "Search for a category...",
+        });
+      }
+    }
+
+    // Render a menu list recursively
+    function renderMenu(type, items, container) {
+      container.innerHTML = "";
+      items.forEach((item) => {
+        const el = createMenuItemElement(item);
+        container.appendChild(el);
+
+        // Render children if any
+        if (item.children && item.children.length > 0) {
+          const submenu = el.querySelector(".submenu");
+          // submenu.classList.remove("hidden"); // No longer hiding by default, relying on empty state
+          item.children.forEach((child) => {
+            const childEl = createMenuItemElement(child);
+            submenu.appendChild(childEl);
+            if (child.children && child.children.length > 0) {
+              renderChildren(child.children, childEl.querySelector(".submenu"));
+            }
+          });
+        }
+      });
+    }
+
+    function renderChildren(items, container) {
+      items.forEach((item) => {
+        const el = createMenuItemElement(item);
+        container.appendChild(el);
+        if (item.children && item.children.length > 0) {
+          renderChildren(item.children, el.querySelector(".submenu"));
+        }
+      });
+    }
+
+    function createMenuItemElement(item) {
+      const clone = template.content.cloneNode(true);
+      const li = clone.querySelector("li");
+
+      li.dataset.label = item.label;
+      li.dataset.url = item.url;
+      li.dataset.type = item.type || "url"; // Default to url if missing
+      li.dataset.value = item.value || "";
+
+      li.querySelector(".item-label").textContent = item.label;
+      li.querySelector(".item-url").textContent = item.url;
+
+      // Delete handler
+      li.querySelector(".delete-btn").addEventListener("click", (e) => {
+        if (confirm("Are you sure you want to remove this item?")) {
+          li.remove();
+        }
+      });
+
+      // Edit handler
+      li.querySelector(".edit-btn").addEventListener("click", () => {
+        openEditModal(li, item);
+      });
+
+      return li;
+    }
+
+    function openEditModal(liElement, itemData) {
+      currentEditItem = { li: liElement, data: itemData };
+
+      const label = liElement.dataset.label;
+      const url = liElement.dataset.url;
+      const type = liElement.dataset.type || "url";
+      const value = liElement.dataset.value || "";
+
+      editLabelInput.value = label;
+      editUrlInput.value = url;
+
+      // Set Type
+      if (editTypeTom) {
+        editTypeTom.setValue(type);
+      }
+
+      // Set specific value based on type
+      if (type === "article" && editArticleTom) {
+        editArticleTom.setValue(value);
+      } else if (type === "page" && editPageTom) {
+        editPageTom.setValue(value);
+      } else if (type === "category" && editCategoryTom) {
+        editCategoryTom.setValue(value);
+      }
+
+      editModal.classList.remove("hidden");
+      editModal.classList.add("flex");
+    }
+
+    function closeEditModal() {
+      editModal.classList.add("hidden");
+      editModal.classList.remove("flex");
+      currentEditItem = null;
+    }
+
+    cancelEditBtn?.addEventListener("click", closeEditModal);
+
+    editForm?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (currentEditItem) {
+        const newLabel = editLabelInput.value;
+        let newType = "url";
+        if (editTypeTom) newType = editTypeTom.getValue();
+
+        let newUrl = "";
+        let newValue = "";
+
+        if (newType === "url") {
+          newUrl = editUrlInput.value;
+          newValue = newUrl;
+        } else if (newType === "article") {
+          newValue = editArticleTom ? editArticleTom.getValue() : "";
+          if (!newValue) return alert("Please select an article");
+          newUrl = `/article/${newValue}`;
+        } else if (newType === "page") {
+          newValue = editPageTom ? editPageTom.getValue() : "";
+          if (!newValue) return alert("Please select a page");
+          newUrl = `/${newValue}`;
+        } else if (newType === "category") {
+          newValue = editCategoryTom ? editCategoryTom.getValue() : "";
+          if (!newValue) return alert("Please select a category");
+          newUrl = `/category/${newValue}`;
+        }
+
+        // Update DOM
+        currentEditItem.li.dataset.label = newLabel;
+        currentEditItem.li.dataset.url = newUrl;
+        currentEditItem.li.dataset.type = newType;
+        currentEditItem.li.dataset.value = newValue;
+
+        currentEditItem.li.querySelector(".item-label").textContent = newLabel;
+        currentEditItem.li.querySelector(".item-url").textContent = newUrl;
+
+        closeEditModal();
+      }
+    });
+
+    // Setup SortableJS
+    function setupSortable(el) {
+      new Sortable(el, {
+        group: "nested", // Allow dragging between lists
+        animation: 150,
+        fallbackOnBody: true,
+        swapThreshold: 0.65,
+        handle: ".drag-handle", // Drag handle
+        onStart: function (evt) {
+          document.body.classList.add("dragging-mode");
+        },
+        onEnd: function (evt) {
+          document.body.classList.remove("dragging-mode");
+
+          // Ensure submenus are sortable after drop (if new ones created or moved)
+          // Actually, we should just ensure all .submenu are initialized.
+          // Since we initialize recursively on render, we just need to catch new ones?
+          // SortableJS usually handles moving DOM elements fine.
+
+          // Re-scan for uninitialized submenus?
+          document.querySelectorAll(".submenu").forEach((sub) => {
+            if (!sub._sortable) {
+              sub._sortable = new Sortable(sub, {
+                group: "nested",
+                animation: 150,
+                fallbackOnBody: true,
+                swapThreshold: 0.65,
+                handle: ".drag-handle",
+                onStart: function () {
+                  document.body.classList.add("dragging-mode");
+                },
+                onEnd: function () {
+                  document.body.classList.remove("dragging-mode");
+                },
+              });
+            }
+          });
+        },
+      });
+
+      // Initialize for existing submenus
+      el.querySelectorAll(".submenu").forEach((sub) => {
+        if (!sub._sortable) {
+          sub._sortable = new Sortable(sub, {
+            group: "nested",
+            animation: 150,
+            fallbackOnBody: true,
+            swapThreshold: 0.65,
+            handle: ".drag-handle",
+            onStart: function () {
+              document.body.classList.add("dragging-mode");
+            },
+            onEnd: function () {
+              document.body.classList.remove("dragging-mode");
+            },
+          });
+        }
+      });
+    }
+
+    // Add Item Form
+    // Add Item Form
+    form?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const formData = new FormData(form);
+      const label = formData.get("label");
+
+      // Get type from TomSelect if available, otherwise form data
+      let type = formData.get("type");
+      if (typeSelect && typeSelect.tomselect) {
+        type = typeSelect.tomselect.getValue();
+      }
+
+      let url = "";
+
+      if (type === "url") {
+        url = formData.get("url");
+      } else if (type === "article") {
+        const slug = articleSelect.tomselect
+          ? articleSelect.tomselect.getValue()
+          : articleSelect.value;
+        if (!slug) return alert("Please select an article");
+        url = `/article/${slug}`;
+      } else if (type === "page") {
+        const slug = pageSelect.tomselect
+          ? pageSelect.tomselect.getValue()
+          : pageSelect.value;
+        if (!slug) return alert("Please select a page");
+        url = `/${slug}`;
+      } else if (type === "category") {
+        const slug = categorySelect.tomselect
+          ? categorySelect.tomselect.getValue()
+          : categorySelect.value;
+        if (!slug) return alert("Please select a category");
+        url = `/category/${slug}`;
+      }
+
+      if (!url) return alert("URL is required");
+
+      const target = formData.get("target-menu"); // 'main' or 'footer'
+
+      // Determine value (slug or url)
+      let value = "";
+      if (type === "url") value = url;
+      else if (type === "article")
+        value = articleSelect.tomselect
+          ? articleSelect.tomselect.getValue()
+          : articleSelect.value;
+      else if (type === "page")
+        value = pageSelect.tomselect
+          ? pageSelect.tomselect.getValue()
+          : pageSelect.value;
+      else if (type === "category")
+        value = categorySelect.tomselect
+          ? categorySelect.tomselect.getValue()
+          : categorySelect.value;
+
+      const newItem = { label, url, type, value, children: [] };
+      const el = createMenuItemElement(newItem);
+
+      if (target === "main") {
+        mainList?.appendChild(el);
+      } else {
+        footerList?.appendChild(el);
+      }
+
+      // Initialize sortable on the new item's submenu
+      const sub = el.querySelector(".submenu");
+      new Sortable(sub, {
+        group: "nested",
+        animation: 150,
+        fallbackOnBody: true,
+        swapThreshold: 0.65,
+        handle: ".drag-handle",
+        onStart: function () {
+          document.body.classList.add("dragging-mode");
+        },
+        onEnd: function () {
+          document.body.classList.remove("dragging-mode");
+        },
+      });
+
+      form.reset();
+
+      // Reset TomSelects and UI
+      if (typeSelect && typeSelect.tomselect) typeSelect.tomselect.clear();
+      if (articleSelect && articleSelect.tomselect)
+        articleSelect.tomselect.clear();
+      if (pageSelect && pageSelect.tomselect) pageSelect.tomselect.clear();
+      if (categorySelect && categorySelect.tomselect)
+        categorySelect.tomselect.clear();
+
+      urlContainer.classList.remove("hidden"); // Default to URL or hide all?
+      // Better to hide all and let user select type again, or default to URL?
+      // The form.reset() usually sets select to first option.
+      // If first option is URL, we should show URL container.
+
+      // Let's check what the default is. Usually first option.
+      // If we cleared TomSelect, it might be empty.
+      // Let's just hide specific containers and show URL if type becomes URL, but since we cleared it, it's empty.
+
+      urlContainer.classList.add("hidden");
+      articleContainer.classList.add("hidden");
+      pageContainer.classList.add("hidden");
+      categoryContainer.classList.add("hidden");
+    });
+
+    // Save Logic
+    saveBtn?.addEventListener("click", async () => {
+      const mainData = serializeList(mainList);
+      const footerData = serializeList(footerList);
+
+      try {
+        const res = await fetch("/api/settings", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            main_menu: JSON.stringify(mainData),
+            footer_menu: JSON.stringify(footerData),
+          }),
+        });
+
+        if (res.ok) {
+          // Use a toast if available, or alert
+          if (window.showToast)
+            window.showToast("success", "Menus saved successfully!");
+          else alert("Menus saved successfully!");
+        } else {
+          if (window.showToast)
+            window.showToast("error", "Failed to save menus");
+          else alert("Failed to save menus");
+        }
+      } catch (err) {
+        console.error(err);
+        alert("Error saving menus");
+      }
+    });
+
+    function serializeList(listEl) {
+      if (!listEl) return [];
+      const items = [];
+      // Only direct children LIs
+      const lis = Array.from(listEl.children).filter(
+        (el) => el.tagName === "LI"
+      );
+
+      lis.forEach((li) => {
+        const item = {
+          label: li.dataset.label,
+          url: li.dataset.url,
+          type: li.dataset.type,
+          value: li.dataset.value,
+          children: [],
+        };
+
+        const submenu = li.querySelector(":scope > .submenu");
+        if (submenu && submenu.children.length > 0) {
+          item.children = serializeList(submenu);
+        }
+
+        items.push(item);
+      });
+
+      return items;
+    }
+
+    // Run init
+    init();
+
+    // Toggle Menu Function
+    window.toggleMenu = function (contentId, iconId) {
+      const content = document.getElementById(contentId);
+      const icon = document.getElementById(iconId);
+
+      if (content.classList.contains("hidden")) {
+        content.classList.remove("hidden");
+        icon.style.transform = "rotate(180deg)";
+      } else {
+        content.classList.add("hidden");
+        icon.style.transform = "rotate(0deg)";
+      }
+    };
+
+    // Initialize open state
+    document.addEventListener("DOMContentLoaded", () => {
+      const mainContent = document.getElementById("main-menu-content");
+      const footerContent = document.getElementById("footer-menu-content");
+      const mainIcon = document.getElementById("main-menu-icon");
+      const footerIcon = document.getElementById("footer-menu-icon");
+
+      // Open by default
+      if (mainContent) {
+        mainContent.classList.remove("hidden");
+        if (mainIcon) mainIcon.style.transform = "rotate(180deg)";
+      }
+      if (footerContent) {
+        footerContent.classList.remove("hidden");
+        if (footerIcon) footerIcon.style.transform = "rotate(180deg)";
+      }
+    });
+  </script>
+
+  <style>
+    .sortable-ghost {
+      opacity: 0.4;
+      background-color: #f3f4f6;
+    }
+    .sortable-drag {
+      cursor: grabbing;
+    }
+    /* When dragging, highlight potential drop zones (submenus) */
+    :global(.dragging-mode) .submenu {
+      min-height: 40px;
+      background-color: rgba(0, 0, 0, 0.02);
+      border: 1px dashed #e5e7eb;
+      border-radius: 0.375rem;
+      margin-top: 0.5rem;
+    }
+    /* Hide empty submenus when not dragging to keep UI clean */
+    :global(body:not(.dragging-mode)) .submenu:empty {
+      min-height: 0;
+      border: none;
+      margin: 0;
+      padding: 0;
+    }
+  </style>
+</AdminLayout>

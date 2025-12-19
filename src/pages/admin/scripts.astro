@@ -1,0 +1,331 @@
+---
+import AdminLayout from "@/layouts/AdminLayout.astro";
+import Button from "@/components/ui/Button.astro";
+import { getDB } from "@/lib/db";
+
+const pool = await getDB();
+let scriptItems = [];
+
+// Fetch existing scripts
+if (pool) {
+  try {
+    const [rows] = await pool.query(
+      "SELECT value FROM settings WHERE key_name = 'custom_scripts'"
+    );
+    if (rows.length > 0 && rows[0].value) {
+      scriptItems = JSON.parse(rows[0].value);
+    }
+  } catch (e) {
+    console.error("Scripts fetch error:", e);
+  }
+}
+---
+
+<AdminLayout title="Script Manager">
+  <div class="space-y-6">
+    <div class="flex justify-between items-center">
+      <div>
+        <h1 class="text-3xl font-bold">Script Manager</h1>
+        <p class="text-muted-foreground">
+          Manage external scripts (Analytics, Chat, Pixels).
+        </p>
+      </div>
+      <div class="flex gap-2">
+        <Button id="add-script-btn" variant="outline">+ Add Script</Button>
+        <Button id="save-scripts-btn">Save Changes</Button>
+      </div>
+    </div>
+
+    <!-- Container for dynamic script items -->
+    <div id="scripts-container" class="space-y-4">
+      <!-- Items will be injected here via JS -->
+    </div>
+
+    <!-- Empty State -->
+    <div
+      id="empty-state"
+      class="hidden flex-col items-center justify-center p-12 border-2 border-dashed rounded-lg text-muted-foreground bg-accent/20"
+    >
+      <p>No scripts added yet.</p>
+      <button class="text-primary hover:underline mt-2" id="add-first-btn"
+        >Add your first script</button
+      >
+    </div>
+  </div>
+
+  <!-- Template for Script Item -->
+  <template id="script-item-template">
+    <div
+      class="script-item border rounded-lg bg-card shadow-sm transition-all duration-200"
+      data-id=""
+    >
+      <div
+        class="flex items-center justify-between p-4 border-b bg-muted/30 cursor-pointer toggle-header"
+      >
+        <div class="flex items-center gap-3">
+          <div class="p-2 bg-primary/10 rounded-md text-primary">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-code-xml"
+              ><path d="m18 16 4-4-4-4"></path><path d="m6 8-4 4 4 4"
+              ></path><path d="m14.5 4-5 16"></path></svg
+            >
+          </div>
+          <div>
+            <h3 class="font-semibold text-lg script-name-display">
+              New Script
+            </h3>
+            <span
+              class="text-xs text-muted-foreground px-2 py-0.5 rounded-full bg-secondary script-location-badge"
+              >Head</span
+            >
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            class="p-2 hover:bg-destructive/10 text-destructive rounded-md delete-btn transition-colors"
+            title="Delete Script"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              ><path d="M3 6h18"></path><path
+                d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path
+                d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path></svg
+            >
+          </button>
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="text-muted-foreground transform transition-transform chevron-icon"
+            ><path d="m6 9 6 6 6-6"></path></svg
+          >
+        </div>
+      </div>
+
+      <div class="p-4 space-y-4 script-content hidden">
+        <div class="grid md:grid-cols-2 gap-4">
+          <div class="space-y-2">
+            <label class="text-sm font-medium">Script Name</label>
+            <input
+              type="text"
+              class="script-name-input w-full p-2 rounded-md border bg-background"
+              placeholder="e.g. Google Analytics"
+            />
+          </div>
+          <div class="space-y-2">
+            <label class="text-sm font-medium">Location</label>
+            <select
+              class="script-location-select w-full p-2 rounded-md border bg-background"
+            >
+              <option value="head">Head (&lt;head&gt;)</option>
+              <option value="footer">Footer (Before &lt;/body&gt;)</option>
+            </select>
+          </div>
+        </div>
+        <div class="space-y-2">
+          <label class="text-sm font-medium">Code</label>
+          <textarea
+            class="script-code-input w-full min-h-[150px] p-4 rounded-md border bg-muted/50 font-mono text-xs focus:ring-2 focus:ring-primary focus:outline-none"
+            placeholder="<script>...</script>"></textarea>
+          <p class="text-xs text-muted-foreground">
+            Paste your script code here exactly as provided.
+          </p>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <!-- Initial Data Transfer -->
+  <div
+    id="initial-data"
+    data-scripts={JSON.stringify(scriptItems)}
+    class="hidden"
+  >
+  </div>
+
+  <script is:inline>
+    // State
+    let scripts = [];
+
+    // DOM Elements
+    const container = document.getElementById("scripts-container");
+    const emptyState = document.getElementById("empty-state");
+    const template = document.getElementById("script-item-template");
+    const addBtn = document.getElementById("add-script-btn");
+    const addFirstBtn = document.getElementById("add-first-btn");
+    const saveBtn = document.getElementById("save-scripts-btn");
+    const initialDataEl = document.getElementById("initial-data");
+
+    // Initialize
+    function init() {
+      try {
+        scripts = JSON.parse(initialDataEl.dataset.scripts || "[]");
+      } catch (e) {
+        scripts = [];
+      }
+      render();
+    }
+
+    // Render List
+    function render() {
+      container.innerHTML = "";
+
+      if (scripts.length === 0) {
+        emptyState.classList.remove("hidden");
+        emptyState.classList.add("flex");
+        return;
+      } else {
+        emptyState.classList.add("hidden");
+        emptyState.classList.remove("flex");
+      }
+
+      scripts.forEach((script, index) => {
+        const item = createScriptElement(script, index);
+        container.appendChild(item);
+      });
+    }
+
+    // Create DOM Element
+    function createScriptElement(script, index) {
+      const clone = template.content.cloneNode(true);
+      const el = clone.querySelector(".script-item");
+      const nameInput = clone.querySelector(".script-name-input");
+      const locationSelect = clone.querySelector(".script-location-select");
+      const codeInput = clone.querySelector(".script-code-input");
+      const nameDisplay = clone.querySelector(".script-name-display");
+      const locationBadge = clone.querySelector(".script-location-badge");
+      const header = clone.querySelector(".toggle-header");
+      const content = clone.querySelector(".script-content");
+      const chevron = clone.querySelector(".chevron-icon");
+      const deleteBtn = clone.querySelector(".delete-btn");
+
+      // Set Values
+      nameInput.value = script.name || "";
+      locationSelect.value = script.location || "head";
+      codeInput.value = script.code || "";
+
+      // Update Display
+      const updateDisplay = () => {
+        nameDisplay.textContent = nameInput.value || "Untitled Script";
+        locationBadge.textContent =
+          locationSelect.options[locationSelect.selectedIndex].text;
+
+        // Update model
+        scripts[index].name = nameInput.value;
+        scripts[index].location = locationSelect.value;
+        scripts[index].code = codeInput.value;
+      };
+
+      updateDisplay(); // Initial set
+
+      // Expand/Collapse Logic (Default collapsed)
+      header.addEventListener("click", (e) => {
+        // Don't toggle if clicking delete
+        if (e.target.closest(".delete-btn")) return;
+
+        content.classList.toggle("hidden");
+        if (content.classList.contains("hidden")) {
+          chevron.style.transform = "rotate(0deg)";
+        } else {
+          chevron.style.transform = "rotate(180deg)";
+        }
+      });
+
+      // Auto-expand if new (name empty)
+      if (!script.name) {
+        content.classList.remove("hidden");
+        chevron.style.transform = "rotate(180deg)";
+      }
+
+      // Listeners
+      nameInput.addEventListener("input", updateDisplay);
+      locationSelect.addEventListener("change", updateDisplay);
+      codeInput.addEventListener("input", updateDisplay);
+
+      deleteBtn.addEventListener("click", async () => {
+        if (window.showConfirm) {
+          const confirmed = await window.showConfirm(
+            "Delete Script?",
+            "Are you sure you want to remove this script?"
+          );
+          if (confirmed) {
+            scripts.splice(index, 1);
+            render();
+          }
+        } else if (confirm("Delete this script?")) {
+          scripts.splice(index, 1);
+          render();
+        }
+      });
+
+      return el;
+    }
+
+    // Add New
+    function addScript() {
+      scripts.push({
+        name: "",
+        location: "head",
+        code: "",
+      });
+      render();
+    }
+
+    addBtn.addEventListener("click", addScript);
+    addFirstBtn.addEventListener("click", addScript);
+
+    // Save
+    saveBtn.addEventListener("click", async () => {
+      try {
+        // Notify saving (using showToast if available from admin layout)
+        if (window.showToast) window.showToast("info", "Saving...");
+
+        const res = await fetch("/api/settings", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            custom_scripts: JSON.stringify(scripts),
+          }),
+        });
+
+        if (res.ok) {
+          if (window.showToast)
+            window.showToast("success", "Scripts saved successfully!");
+        } else {
+          if (window.showToast) window.showToast("error", "Failed to save.");
+        }
+      } catch (e) {
+        console.error(e);
+        if (window.showToast)
+          window.showToast("error", "Error saving scripts.");
+      }
+    });
+
+    // Run
+    init();
+  </script>
+</AdminLayout>
