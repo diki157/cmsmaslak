@@ -1,0 +1,146 @@
+---
+import { getDB } from "@/lib/db";
+
+const pool = await getDB();
+let settings: Record<string, any> = {};
+
+if (pool) {
+  const [rows]: any = await pool.query("SELECT * FROM settings");
+  rows.forEach((row: any) => {
+    settings[row.key_name] = row.value;
+  });
+}
+
+// SEO details
+const title = settings.site_title || "IT Sinar12";
+const description = settings.site_description || "Under Maintenance";
+---
+
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Situs Sedang Diperbaiki - {title}</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      body {
+        font-family: "Plus Jakarta Sans", sans-serif;
+        background: #f8fafc;
+      }
+      .bg-gradient-mesh {
+        background-color: #ffffff;
+        background-image:
+          radial-gradient(
+            at 0% 0%,
+            rgba(59, 130, 246, 0.1) 0px,
+            transparent 50%
+          ),
+          radial-gradient(
+            at 100% 0%,
+            rgba(147, 51, 234, 0.1) 0px,
+            transparent 50%
+          );
+      }
+    </style>
+  </head>
+  <body
+    class="bg-gradient-mesh min-h-screen flex items-center justify-center p-6"
+  >
+    <div
+      class="max-w-md w-full text-center space-y-8 animate-in fade-in zoom-in duration-700"
+    >
+      <!-- Site Logo -->
+      <div class="flex justify-center">
+        {
+          settings.logo_url ? (
+            <img src={settings.logo_url} alt={title} class="h-16 w-auto" />
+          ) : (
+            <div class="text-4xl font-extrabold text-blue-600 tracking-tighter">
+              CMS
+              <span class="text-gray-900">Sinar12</span>
+            </div>
+          )
+        }
+      </div>
+
+      <!-- Illustration -->
+      <div class="relative">
+        <div
+          class="absolute inset-0 bg-blue-500 blur-3xl opacity-10 rounded-full"
+        >
+        </div>
+        <svg
+          class="w-48 h-48 mx-auto relative text-blue-600"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.5"
+            d="M11 4a2 2 0 114 0v1a1 1 0 001 1h3a1 1 0 011 1v3a1 1 0 01-1 1h-1a2 2 0 100 4h1a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-1a2 2 0 10-4 0v1a1 1 0 01-1 1H7a1 1 0 01-1-1v-3a1 1 0 00-1-1H4a2 2 0 110-4h1a1 1 0 001-1V7a1 1 0 011-1h3a1 1 0 001-1V4z"
+          ></path>
+        </svg>
+      </div>
+
+      <div class="space-y-4">
+        <h1 class="text-3xl font-extrabold text-gray-900 sm:text-4xl">
+          mohon maaf <span class="text-blue-600">web dalam Maintenance</span>
+        </h1>
+        <p class="text-lg text-gray-600 leading-relaxed">
+          Web saat ini sedang dalam pemeliharaan rutin untuk meningkatkan
+          kenyamanan Anda. Kami akan segera kembali!
+        </p>
+      </div>
+
+      <div class="pt-8 border-t border-gray-200">
+        <div class="flex flex-col items-center gap-4">
+          <p
+            class="text-sm font-semibold text-gray-500 uppercase tracking-widest"
+          >
+            Kontak Admin
+          </p>
+          <div class="flex items-center gap-6">
+            {
+              settings.contact_email && (
+                <a
+                  href={`mailto:${settings.contact_email}`}
+                  class="text-gray-400 hover:text-blue-600 transition-colors"
+                >
+                  <span class="sr-only">Email</span>
+                  <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z" />
+                  </svg>
+                </a>
+              )
+            }
+            {
+              settings.contact_phone && (
+                <a
+                  href={`https://wa.me/${settings.contact_phone.replace(/\D/g, "")}`}
+                  class="text-gray-400 hover:text-green-500 transition-colors"
+                >
+                  <span class="sr-only">WhatsApp</span>
+                  <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01s-4.36-2.91-7.01-2.91z" />
+                  </svg>
+                </a>
+              )
+            }
+          </div>
+        </div>
+      </div>
+
+      <p class="text-xs text-gray-400">
+        &copy; {new Date().getFullYear()}
+        Sinar12 IT Solution
+      </p>
+    </div>
+  </body>
+</html>

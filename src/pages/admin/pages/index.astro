@@ -59,7 +59,7 @@ if (pool) {
   }
 
   if (statusFilter) {
-    whereClause += " AND status = ?";
+    whereClause += " AND pages.status = ?";
     queryParams.push(statusFilter);
   }
 
@@ -378,7 +378,7 @@ if (totalPages >= 1) {
           </thead>
           <tbody class="[&_tr:last-child]:border-0">
             {
-              pages.map((page) => (
+              pages.map((page: any) => (
                 <tr class="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted">
                   <td class="p-4 align-middle">
                     <input
@@ -500,7 +500,7 @@ if (totalPages >= 1) {
                 status: statusFilter,
                 sort: sortBy,
                 order: sortOrder,
-                page: item.page.toString(),
+                page: (item.page as number).toString(),
               })}
               class={`px-4 py-2 rounded-md border ${
                 currentPage === item.page
@@ -543,7 +543,7 @@ if (totalPages >= 1) {
     // Individual delete functionality
     document.querySelectorAll(".delete-btn").forEach((btn) => {
       btn.addEventListener("click", async (e) => {
-        const result = await Swal.fire({
+        const result = await (window as any).Swal.fire({
           title: "Are you sure?",
           text: "You won't be able to revert this!",
           icon: "warning",
@@ -554,18 +554,20 @@ if (totalPages >= 1) {
         });
 
         if (result.isConfirmed) {
-          const id = e.target.closest(".delete-btn").dataset.id;
+          const id = (e.target as HTMLElement)
+            .closest(".delete-btn")
+            ?.getAttribute("data-id");
           try {
             const res = await fetch(`/api/pages?id=${id}`, {
               method: "DELETE",
             });
             if (res.ok) {
-              window.showToast("success", "Page deleted");
+              (window as any).showToast("success", "Page deleted");
               setTimeout(() => window.location.reload(), 1000);
             }
           } catch (err) {
             console.error(err);
-            window.showToast("error", "Error deleting page");
+            (window as any).showToast("error", "Error deleting page");
           }
         }
       });
@@ -581,7 +583,7 @@ if (totalPages >= 1) {
     function updateSelectedCount() {
       const checkedBoxes = document.querySelectorAll(".page-checkbox:checked");
       const count = checkedBoxes.length;
-      selectedCountSpan.textContent = count;
+      if (selectedCountSpan) selectedCountSpan.textContent = count.toString();
 
       if (count > 0) {
         deleteSelectedBtn.classList.remove("hidden");
@@ -592,8 +594,8 @@ if (totalPages >= 1) {
 
     // Select all checkbox handler
     if (selectAllCheckbox) {
-      selectAllCheckbox.addEventListener("change", (e) => {
-        pageCheckboxes.forEach((checkbox) => {
+      selectAllCheckbox.addEventListener("change", (e: any) => {
+        Array.from(pageCheckboxes).forEach((checkbox: any) => {
           checkbox.checked = e.target.checked;
         });
         updateSelectedCount();
@@ -604,12 +606,16 @@ if (totalPages >= 1) {
     pageCheckboxes.forEach((checkbox) => {
       checkbox.addEventListener("change", () => {
         // Update select all checkbox state
-        const allChecked = Array.from(pageCheckboxes).every((cb) => cb.checked);
-        const someChecked = Array.from(pageCheckboxes).some((cb) => cb.checked);
+        const allChecked = Array.from(pageCheckboxes).every(
+          (cb: any) => cb.checked,
+        );
+        const someChecked = Array.from(pageCheckboxes).some(
+          (cb: any) => cb.checked,
+        );
 
         if (selectAllCheckbox) {
-          selectAllCheckbox.checked = allChecked;
-          selectAllCheckbox.indeterminate = someChecked && !allChecked;
+          (selectAllCheckbox as any).checked = allChecked;
+          (selectAllCheckbox as any).indeterminate = someChecked && !allChecked;
         }
 
         updateSelectedCount();
@@ -620,16 +626,16 @@ if (totalPages >= 1) {
     if (deleteSelectedBtn) {
       deleteSelectedBtn.addEventListener("click", async () => {
         const checkedBoxes = document.querySelectorAll(
-          ".page-checkbox:checked"
+          ".page-checkbox:checked",
         );
-        const ids = Array.from(checkedBoxes).map((cb) => cb.dataset.id);
+        const ids = Array.from(checkedBoxes).map((cb: any) => cb.dataset.id);
 
         if (ids.length === 0) {
-          window.showToast("warning", "No pages selected");
+          (window as any).showToast("warning", "No pages selected");
           return;
         }
 
-        const result = await Swal.fire({
+        const result = await (window as any).Swal.fire({
           title: "Delete Multiple Pages?",
           html: `You are about to delete <strong>${ids.length}</strong> page(s).<br/>This action cannot be undone!`,
           icon: "warning",
@@ -658,17 +664,17 @@ if (totalPages >= 1) {
             }
 
             if (successCount > 0) {
-              window.showToast(
+              (window as any).showToast(
                 "success",
-                `Successfully deleted ${successCount} page(s)`
+                `Successfully deleted ${successCount} page(s)`,
               );
               setTimeout(() => window.location.reload(), 1000);
             } else {
-              window.showToast("error", "Error deleting pages");
+              (window as any).showToast("error", "Error deleting pages");
             }
           } catch (err) {
             console.error(err);
-            window.showToast("error", "Error deleting pages");
+            (window as any).showToast("error", "Error deleting pages");
           }
         }
       });

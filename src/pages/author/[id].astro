@@ -1,7 +1,20 @@
 ---
 import MainLayout from "@/layouts/MainLayout.astro";
 import { getDB } from "@/lib/db";
-import { UserIcon, BookOpen, Mail } from "@lucide/astro";
+import {
+  UserIcon,
+  BookOpen,
+  Mail,
+  Facebook,
+  Twitter,
+  Instagram,
+  Linkedin,
+  Github,
+  Youtube,
+  Globe,
+  Phone,
+  Music2,
+} from "@lucide/astro";
 
 export const prerender = false;
 
@@ -9,13 +22,27 @@ const { id } = Astro.params;
 const pool = await getDB();
 
 let author = null;
-let articles = [];
+let articles: any[] = [];
+let socialLinks: any[] = [];
+
+const iconMap: Record<string, any> = {
+  facebook: Facebook,
+  twitter: Twitter,
+  instagram: Instagram,
+  linkedin: Linkedin,
+  github: Github,
+  youtube: Youtube,
+  globe: Globe,
+  mail: Mail,
+  phone: Phone,
+  tiktok: Music2, // Using Music2 as a common fallback for TikTok in Lucide
+};
 
 if (pool && id) {
   try {
     // Get Author Details
     const [authorRows] = await pool.query(
-      "SELECT * FROM authors WHERE id = ?",
+      "SELECT * FROM authors WHERE id = ? AND status = 'active'",
       [id]
     );
     if (authorRows.length > 0) {
@@ -26,11 +53,28 @@ if (pool && id) {
         `SELECT articles.*, categories.name as category_name, categories.slug as category_slug 
          FROM articles 
          LEFT JOIN categories ON articles.category_id = categories.id
-         WHERE author_id = ? AND status = 'published'
+         WHERE author_id = ? AND status = 'published' AND (scheduled_publish IS NULL OR scheduled_publish <= NOW())
          ORDER BY created_at DESC`,
         [id]
       );
       articles = articleRows;
+
+      // Parse Social Links
+      try {
+        if (author.social_links) {
+          const parsed = JSON.parse(author.social_links);
+          socialLinks = Object.entries(parsed).map(
+            ([icon, data]: [string, any]) => ({
+              icon,
+              name: data.name,
+              link: data.link,
+              component: iconMap[icon] || Globe,
+            })
+          );
+        }
+      } catch (e) {
+        console.error("Error parsing social links:", e);
+      }
     } else {
       return Astro.redirect("/404");
     }
@@ -89,9 +133,27 @@ if (!author) {
 
       {
         author.bio && (
-          <p class="text-gray-600 dark:text-gray-300 max-w-2xl mx-auto leading-relaxed">
+          <p class="text-gray-600 dark:text-gray-300 max-w-2xl mx-auto leading-relaxed mb-6">
             {author.bio}
           </p>
+        )
+      }
+
+      {
+        socialLinks.length > 0 && (
+          <div class="flex justify-center gap-4 mb-8">
+            {socialLinks.map((social: any) => (
+              <a
+                href={social.link}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="w-10 h-10 flex items-center justify-center rounded-full bg-white dark:bg-gray-800 shadow-sm hover:shadow-md hover:text-primary hover:-translate-y-1 transition-all border border-gray-100 dark:border-gray-800"
+                title={social.name}
+              >
+                <social.component class="w-5 h-5" />
+              </a>
+            ))}
+          </div>
         )
       }
 
@@ -118,7 +180,7 @@ if (!author) {
     {
       articles.length > 0 ? (
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {articles.map((article) => (
+          {articles.map((article: any) => (
             <article class="group bg-white dark:bg-gray-900 rounded-xl overflow-hidden shadow-sm hover:shadow-xl transition-all border border-gray-100 dark:border-gray-800">
               <div class="aspect-[16/10] overflow-hidden relative">
                 {article.featured_image ? (

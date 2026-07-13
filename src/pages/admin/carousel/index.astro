@@ -1,0 +1,564 @@
+---
+import AdminLayout from "@/layouts/AdminLayout.astro";
+import Card from "@/components/ui/Card.astro";
+import CardContent from "@/components/ui/CardContent.astro";
+import Button from "@/components/ui/Button.astro";
+import {
+  SquarePen,
+  Trash2,
+  Search,
+  Filter,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
+} from "@lucide/astro";
+import { getDB } from "@/lib/db";
+
+// Default state
+let currentPage = 1;
+let searchQuery = "";
+let statusFilter = "";
+let sortBy = "created_at";
+let sortOrder = "desc";
+
+const pool = await getDB();
+let carousels: any[] = [];
+let totalPages = 0;
+let totalItems = 0;
+
+if (Astro.request.method === "POST" && pool) {
+  try {
+    const data = await Astro.request.formData();
+    const action = data.get("action");
+    if (action === "delete") {
+      const id = data.get("id");
+      await pool.query("DELETE FROM carousels WHERE id = ?", [id]);
+      return Astro.redirect("/admin/carousel");
+    } else if (action === "bulk_delete") {
+      const ids = JSON.parse(data.get("ids")?.toString() || "[]");
+      if (ids.length > 0) {
+        for (const id of ids) {
+          await pool.query("DELETE FROM carousels WHERE id = ?", [id]);
+        }
+      }
+      return Astro.redirect("/admin/carousel");
+    } else if (action === "toggle_status") {
+      const id = data.get("id");
+      const status = data.get("status");
+      await pool.query("UPDATE carousels SET status = ? WHERE id = ?", [status, id]);
+      return Astro.redirect("/admin/carousel");
+    } else {
+      // It's a search/filter/sort/pagination POST
+      searchQuery = data.get("search")?.toString() || "";
+      statusFilter = data.get("status")?.toString() || "";
+      sortBy = data.get("sort")?.toString() || "created_at";
+      sortOrder = data.get("order")?.toString() || "desc";
+      currentPage = parseInt(data.get("page")?.toString() || "1");
+    }
+  } catch (err) {
+    console.error("Action error:", err);
+  }
+} else {
+  // Handle normal GET request, fallback to defaults or query params if any
+  const url = new URL(Astro.request.url);
+  currentPage = parseInt(url.searchParams.get("page") || "1");
+  searchQuery = url.searchParams.get("search") || "";
+  statusFilter = url.searchParams.get("status") || "";
+  sortBy = url.searchParams.get("sort") || "created_at";
+  sortOrder = url.searchParams.get("order") || "desc";
+}
+
+const itemsPerPage = 10;
+const offset = (currentPage - 1) * itemsPerPage;
+
+if (pool) {
+  try {
+    // Check and add buttons column if it doesn't exist
+    const [columns]: any = await pool.query("SHOW COLUMNS FROM carousels");
+    const columnNames = columns.map((c: any) => c.Field);
+    if (!columnNames.includes("buttons")) {
+      await pool.query(
+        "ALTER TABLE carousels ADD COLUMN buttons LONGTEXT AFTER badges",
+      );
+    }
+  } catch (err) {
+    console.error("Error altering carousels table:", err);
+  }
+
+  // Ensure table exists (legacy check)
+  try {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS carousels (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        title VARCHAR(255) NOT NULL,
+        image LONGTEXT,
+        description TEXT,
+        badges VARCHAR(255),
+        buttons LONGTEXT,
+        primary_button_text VARCHAR(100),
+        primary_button_link VARCHAR(255),
+        secondary_button_text VARCHAR(100),
+        secondary_button_link VARCHAR(255),
+        bottom_text VARCHAR(255),
+        status VARCHAR(20) DEFAULT 'active',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+      )
+    `);
+  } catch (e) {
+    console.error("Failed to create carousels table", e);
+  }
+
+  // Build WHERE clause
+  let whereClause = "WHERE 1=1";
+  const queryParams: any[] = [];
+
+  if (searchQuery) {
+    whereClause += " AND (title LIKE ? OR description LIKE ?)";
+    const searchPattern = `%${searchQuery}%`;
+    queryParams.push(searchPattern, searchPattern);
+  }
+
+  if (statusFilter) {
+    whereClause += " AND status = ?";
+    queryParams.push(statusFilter);
+  }
+
+  // Valid sort columns mapping
+  const sortColumns: Record<string, string> = {
+    title: "title",
+    status: "status",
+    created_at: "created_at",
+    updated_at: "updated_at",
+  };
+
+  const validSortBy = sortColumns[sortBy] || "created_at";
+  const validSortOrder = sortOrder === "asc" ? "ASC" : "DESC";
+
+  // Get total count
+  const countQuery = `SELECT COUNT(*) as total FROM carousels ${whereClause}`;
+  const [countRows] = await pool.query(countQuery, queryParams);
+  totalItems = (countRows as any)[0].total;
+  totalPages = Math.ceil(totalItems / itemsPerPage);
+
+  // Get carousels with pagination
+  const carouselsQuery = `
+    SELECT * FROM carousels 
+    ${whereClause}
+    ORDER BY ${validSortBy} ${validSortOrder}
+    LIMIT ? OFFSET ?
+  `;
+
+  try {
+    const [rows] = await pool.query(carouselsQuery, [
+      ...queryParams,
+      itemsPerPage,
+      offset,
+    ]);
+    carousels = rows;
+  } catch (e) {
+    console.error("Error fetching carousels", e);
+  }
+}
+---
+
+<AdminLayout title="Carousel Management">
+  <div
+    class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4"
+  >
+    <div class="flex items-center gap-4">
+      <div>
+        <h1 class="text-3xl font-bold">Carousel</h1>
+        <p class="text-muted-foreground mt-1">
+          Kelola slide banner untuk halaman utama
+        </p>
+      </div>
+      <button
+        id="delete-selected-btn"
+        class="hidden px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 transition-colors"
+      >
+        Delete Selected (<span id="selected-count">0</span>)
+      </button>
+    </div>
+    <a href="/admin/carousel/form">
+      <Button>
+        <svg
+          class="w-4 h-4 mr-2"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M12 4v16m8-8H4"></path>
+        </svg>
+        Add Slide
+      </Button>
+    </a>
+  </div>
+
+  <!-- Search and Filter Section -->
+  <Card class="mb-6">
+    <CardContent class="p-4">
+      <form method="POST" action="/admin/carousel" id="filter-form" class="flex flex-col gap-4">
+        <input type="hidden" name="action" value="search" />
+        <input type="hidden" name="page" id="post-page" value={currentPage} />
+        <input type="hidden" name="sort" id="post-sort" value={sortBy} />
+        <input type="hidden" name="order" id="post-order" value={sortOrder} />
+
+        <div class="flex flex-col md:flex-row gap-4 items-center justify-between">
+          <div class="w-full md:w-1/2 flex gap-2">
+            <input
+              type="search"
+              name="search"
+              placeholder="Search carousels..."
+              id="search-input"
+              value={searchQuery}
+              class="w-full px-3 py-2 bg-background text-foreground border border-input rounded-md focus:ring-2 focus:ring-primary focus:border-transparent"
+            />
+            <button
+              type="submit"
+              class="px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors"
+              >Cari</button
+            >
+          </div>
+          <div class="w-full md:w-1/4 flex justify-end">
+            <select
+              name="status"
+              id="status-filter"
+              onchange="this.form.submit()"
+              class="w-full px-3 py-2 border rounded-md bg-background text-foreground border-input focus:outline-none focus:ring-2 focus:ring-ring"
+            >
+              <option value="">All Status</option>
+              <option value="active" selected={statusFilter === "active"}>Active</option>
+              <option value="inactive" selected={statusFilter === "inactive"}>Inactive</option>
+            </select>
+          </div>
+        </div>
+      </form>
+    </CardContent>
+
+    <Card>
+      <CardContent class="p-0">
+      <div class="p-4 border-b hidden bg-muted/30 flex items-center justify-between" id="bulk-actions">
+        <span class="text-sm font-medium"><span id="selected-count">0</span> slide(s) selected</span>
+        <button type="button" id="delete-selected-btn" class="px-3 py-1.5 bg-red-600 text-white hover:bg-red-700 rounded text-sm flex items-center gap-1 shadow-sm">
+          Delete Selected
+        </button>
+      </div>
+      <div class="relative w-full overflow-auto">
+          <table class="w-full caption-bottom text-sm">
+            <thead class="[&_tr]:border-b">
+              <tr class="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted">
+                <th class="h-12 w-[50px] px-4 align-middle">
+                  <input
+                    type="checkbox"
+                    id="select-all"
+                    class="rounded border-gray-300 text-primary focus:ring-primary"
+                  />
+                </th>
+                <th class="h-12 px-4 text-left align-middle font-medium text-muted-foreground w-24">Image</th>
+                <th class="h-12 px-4 text-left align-middle font-medium text-muted-foreground">
+                  <button type="button" class="flex items-center gap-1 sort-btn hover:text-foreground transition-colors" data-sort="title">
+                    Title
+                    <span class="text-xs">{sortBy === "title" ? (sortOrder === "asc" ? "↑" : "↓") : "↕"}</span>
+                  </button>
+                </th>
+                <th class="h-12 px-4 text-left align-middle font-medium text-muted-foreground hidden md:table-cell">Description</th>
+                <th class="h-12 px-4 text-left align-middle font-medium text-muted-foreground w-24">
+                  <button type="button" class="flex items-center gap-1 sort-btn hover:text-foreground transition-colors" data-sort="status">
+                    Status
+                    <span class="text-xs">{sortBy === "status" ? (sortOrder === "asc" ? "↑" : "↓") : "↕"}</span>
+                  </button>
+                </th>
+                <th class="h-12 px-4 text-left align-middle font-medium text-muted-foreground w-32">
+                  <button type="button" class="flex items-center gap-1 sort-btn hover:text-foreground transition-colors" data-sort="created_at">
+                    Updated
+                    <span class="text-xs">{sortBy === "created_at" ? (sortOrder === "asc" ? "↑" : "↓") : "↕"}</span>
+                  </button>
+                </th>
+                <th class="h-12 px-4 text-right align-middle font-medium text-muted-foreground w-32">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="[&_tr:last-child]:border-0">
+              {
+                carousels.length === 0 ? (
+                  <tr>
+                    <td colspan="7" class="p-4 text-center text-muted-foreground">
+                      No carousel slides found.
+                    </td>
+                  </tr>
+                ) : (
+                  carousels.map((item: any) => (
+                    <tr class="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted group">
+                      <td class="p-4 align-middle">
+                        <input
+                          type="checkbox"
+                          class="slide-checkbox w-4 h-4 rounded border-input text-primary focus:ring-primary cursor-pointer bg-background"
+                          data-id={item.id}
+                        />
+                      </td>
+                      <td class="p-4 align-middle">
+                        {item.image ? (
+                          <img
+                            src={item.image}
+                            alt={item.title}
+                            class="w-16 h-10 object-cover rounded border border-input"
+                          />
+                        ) : (
+                          <div class="w-16 h-10 bg-muted rounded flex items-center justify-center text-[10px] text-muted-foreground">
+                            No Image
+                          </div>
+                        )}
+                      </td>
+                      <td class="p-4 align-middle font-medium">
+                        <div class="line-clamp-1">{item.title}</div>
+                      </td>
+                      <td class="p-4 align-middle hidden md:table-cell text-muted-foreground">
+                        <p class="line-clamp-2 text-xs">{item.description}</p>
+                      </td>
+                      <td class="p-4 align-middle">
+                        <label class="relative inline-flex items-center cursor-pointer">
+                          <input
+                            type="checkbox"
+                            class="sr-only peer status-toggle"
+                            data-id={item.id}
+                            checked={item.status === "active"}
+                          />
+                          <div class="w-9 h-5 bg-muted peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all border border-input peer-checked:bg-green-500" />
+                        </label>
+                      </td>
+                      <td class="p-4 align-middle text-muted-foreground">
+                        {new Date(item.updated_at).toLocaleDateString("id-ID", {
+                          day: "numeric",
+                          month: "short",
+                          year: "numeric",
+                        })}
+                      </td>
+                      <td class="p-4 flex items-center justify-end align-middle text-right space-x-2">
+                        <a
+                            href={`/admin/carousel/form?id=${item.id}`}
+                            class="text-primary hover:underline"
+                            title="Edit Slide"
+                          >
+                            <SquarePen class="text-orange-500" size={16} />
+                          </a>
+                          <button
+                            class="text-destructive hover:underline delete-btn"
+                            data-id={item.id}
+                            title="Delete Slide"
+                          >
+                            <Trash2 class="text-red-500" size={16} />
+                          </button>
+                      </td>
+                    </tr>
+                  ))
+                )
+              }
+            </tbody>
+          </table>
+        </div>
+      </CardContent>
+    </Card>
+
+    <!-- Pagination -->
+    <div class="mt-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div class="text-sm text-muted-foreground flex-1">
+        Showing {(currentPage - 1) * itemsPerPage + (totalItems > 0 ? 1 : 0)} to {Math.min(currentPage * itemsPerPage, totalItems)} of {totalItems} slides
+      </div>
+      
+      {totalPages > 1 && (
+        <div class="flex gap-1">
+          <button
+            type="button"
+            data-page={currentPage - 1}
+            class={`px-3 py-1 border rounded-md text-sm ${currentPage <= 1 ? "opacity-50 cursor-not-allowed pointer-events-none" : "hover:bg-muted"} page-btn`}
+          >
+            Previous
+          </button>
+          
+          {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => {
+            if (
+              totalPages <= 7 ||
+              p === 1 ||
+              p === totalPages ||
+              (p >= currentPage - 1 && p <= currentPage + 1)
+            ) {
+              return (
+                <button
+                  type="button"
+                  data-page={p}
+                  class={`px-3 py-1 border rounded-md text-sm page-btn ${
+                    currentPage === p
+                      ? "bg-primary text-primary-foreground border-primary pointer-events-none"
+                      : "hover:bg-muted"
+                  }`}
+                >
+                  {p}
+                </button>
+              );
+            } else if (p === currentPage - 2 || p === currentPage + 2) {
+              return <span class="px-2 py-1 text-muted-foreground">...</span>;
+            }
+            return null;
+          })}
+
+          <button
+            type="button"
+            data-page={currentPage + 1}
+            class={`px-3 py-1 border rounded-md text-sm ${currentPage >= totalPages ? "opacity-50 cursor-not-allowed pointer-events-none" : "hover:bg-muted"} page-btn`}
+          >
+            Next
+          </button>
+        </div>
+      )}
+    </div>
+
+    <form id="action-form" method="POST" class="hidden">
+      <input type="hidden" name="action" id="action-type" />
+      <input type="hidden" name="id" id="action-id" />
+      <input type="hidden" name="status" id="action-status" />
+      <input type="hidden" name="ids" id="action-ids" />
+    </form>
+
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script>
+      function initTable() {
+        document.querySelectorAll(".delete-btn").forEach((btn) => {
+          btn.addEventListener("click", async (e) => {
+            const result = await (window as any).Swal.fire({
+              title: "Are you sure?",
+              icon: "warning",
+              showCancelButton: true,
+              confirmButtonText: "Yes, delete it!",
+            });
+
+            if (result.isConfirmed) {
+              const id = (e.currentTarget as HTMLElement).dataset.id;
+              const actionForm = document.getElementById("action-form") as HTMLFormElement;
+              (document.getElementById("action-type") as HTMLInputElement).value = "delete";
+              (document.getElementById("action-id") as HTMLInputElement).value = id || "";
+              actionForm.submit();
+            }
+          });
+        });
+
+        document.querySelectorAll(".status-toggle").forEach((toggle) => {
+          toggle.addEventListener("change", (e) => {
+            const target = e.target as HTMLInputElement;
+            const actionForm = document.getElementById("action-form") as HTMLFormElement;
+            (document.getElementById("action-type") as HTMLInputElement).value = "toggle_status";
+            (document.getElementById("action-id") as HTMLInputElement).value = target.dataset.id || "";
+            (document.getElementById("action-status") as HTMLInputElement).value = target.checked ? "active" : "inactive";
+            actionForm.submit();
+          });
+        });
+
+        // Pagination handling
+        document.querySelectorAll(".page-btn").forEach((btn) => {
+          btn.addEventListener("click", (e) => {
+            const target = e.currentTarget as HTMLButtonElement;
+            const page = target.dataset.page;
+            const filterForm = document.getElementById("filter-form") as HTMLFormElement;
+            const pageInput = document.getElementById("post-page") as HTMLInputElement;
+            if (filterForm && pageInput) {
+              pageInput.value = page || "1";
+              filterForm.submit();
+            }
+          });
+        });
+
+        // Sorting handling
+        document.querySelectorAll(".sort-btn").forEach((btn) => {
+          btn.addEventListener("click", (e) => {
+            const target = e.currentTarget as HTMLButtonElement;
+            const sortField = target.dataset.sort || "created_at";
+            const currentSortBy = (document.getElementById("post-sort") as HTMLInputElement)?.value;
+            const currentSortOrder = (document.getElementById("post-order") as HTMLInputElement)?.value;
+            
+            let newOrder = (currentSortBy === sortField && currentSortOrder === "asc") ? "desc" : "asc";
+
+            const filterForm = document.getElementById("filter-form") as HTMLFormElement;
+            const sortInput = document.getElementById("post-sort") as HTMLInputElement;
+            const orderInput = document.getElementById("post-order") as HTMLInputElement;
+            
+            if (filterForm && sortInput && orderInput) {
+              sortInput.value = sortField;
+              orderInput.value = newOrder;
+              filterForm.submit();
+            }
+          });
+        });
+
+        // Bulk delete functionality
+        const selectAllCheckbox = document.getElementById("select-all") as HTMLInputElement;
+        const slideCheckboxes = document.querySelectorAll(".slide-checkbox");
+        const bulkActions = document.getElementById("bulk-actions");
+        const deleteSelectedBtn = document.getElementById("delete-selected-btn");
+        const selectedCountSpan = document.getElementById("selected-count");
+
+        function updateSelectedCount() {
+          const count = document.querySelectorAll(".slide-checkbox:checked").length;
+          if (selectedCountSpan) selectedCountSpan.textContent = count.toString();
+          if (bulkActions) {
+            if (count > 0) {
+              bulkActions.classList.remove("hidden");
+            } else {
+              bulkActions.classList.add("hidden");
+            }
+          }
+        }
+
+        if (selectAllCheckbox) {
+          selectAllCheckbox.addEventListener("change", (e: any) => {
+            slideCheckboxes.forEach((checkbox: any) => {
+              checkbox.checked = e.target.checked;
+            });
+            updateSelectedCount();
+          });
+        }
+
+        slideCheckboxes.forEach((checkbox) => {
+          checkbox.addEventListener("change", () => {
+            const allChecked = Array.from(slideCheckboxes).every((cb: any) => cb.checked);
+            const someChecked = Array.from(slideCheckboxes).some((cb: any) => cb.checked);
+            if (selectAllCheckbox) {
+              selectAllCheckbox.checked = allChecked;
+              selectAllCheckbox.indeterminate = someChecked && !allChecked;
+            }
+            updateSelectedCount();
+          });
+        });
+
+        if (deleteSelectedBtn) {
+          deleteSelectedBtn.addEventListener("click", async () => {
+            const ids = Array.from(document.querySelectorAll(".slide-checkbox:checked")).map((cb: any) => cb.dataset.id);
+            if (ids.length === 0) return;
+
+            const result = await (window as any).Swal.fire({
+              title: "Delete Multiple Slides?",
+              html: `You are about to delete <strong>${ids.length}</strong> slide(s).<br/>This action cannot be undone!`,
+              icon: "warning",
+              showCancelButton: true,
+              confirmButtonColor: "#dc2626",
+              confirmButtonText: `Yes, delete ${ids.length} slide(s)!`,
+            });
+
+            if (result.isConfirmed) {
+              const actionForm = document.getElementById("action-form") as HTMLFormElement;
+              if (actionForm) {
+                (document.getElementById("action-type") as HTMLInputElement).value = "bulk_delete";
+                (document.getElementById("action-ids") as HTMLInputElement).value = JSON.stringify(ids);
+                actionForm.submit();
+              }
+            }
+          });
+        }
+      }
+
+      document.addEventListener("DOMContentLoaded", initTable);
+    </script>
+  </Card>
+</AdminLayout>

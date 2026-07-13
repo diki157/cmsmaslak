@@ -24,7 +24,7 @@ const itemsPerPage = 10;
 const offset = (currentPage - 1) * itemsPerPage;
 
 const pool = await getDB();
-let authors = [];
+let authors: any[] = [];
 let totalAuthors = 0;
 let totalPages = 0;
 
@@ -41,7 +41,7 @@ if (pool) {
     }
 
     // Valid sort columns mapping
-    const sortColumns = {
+    const sortColumns: Record<string, string> = {
       name: "name",
       email: "email",
       bio: "bio",
@@ -76,11 +76,11 @@ if (pool) {
 }
 
 // Helper function to build URL with params
-function buildUrl(params) {
+function buildUrl(params: Record<string, any>) {
   const newUrl = new URL(url.toString());
   Object.entries(params).forEach(([key, value]) => {
     if (value) {
-      newUrl.searchParams.set(key, value);
+      newUrl.searchParams.set(key, String(value));
     } else {
       newUrl.searchParams.delete(key);
     }
@@ -89,13 +89,13 @@ function buildUrl(params) {
 }
 
 // Helper function to get sort icon
-function getSortState(column) {
+function getSortState(column: string) {
   if (sortBy !== column) return "none";
   return sortOrder;
 }
 
 // Pagination Logic
-const paginationItems = [];
+const paginationItems: { type: string; page?: number }[] = [];
 if (totalPages >= 1) {
   for (let i = 1; i <= totalPages; i++) {
     if (
@@ -254,9 +254,10 @@ if (totalPages >= 1) {
                   }
                 </a>
               </th>
+
               <th
-                class="h-12 px-4 text-left align-middle font-medium text-muted-foreground"
-                >Bio</th
+                class="h-12 px-4 text-center align-middle font-medium text-muted-foreground"
+                >Status</th
               >
               <th
                 class="h-12 px-4 text-right align-middle font-medium text-muted-foreground"
@@ -266,7 +267,7 @@ if (totalPages >= 1) {
           </thead>
           <tbody class="[&_tr:last-child]:border-0">
             {
-              authors.map((author) => (
+              authors.map((author: any) => (
                 <tr class="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted">
                   <td class="p-4 align-middle">
                     <input
@@ -292,8 +293,23 @@ if (totalPages >= 1) {
                   <td class="p-4 align-middle text-muted-foreground text-sm">
                     {author.email || "-"}
                   </td>
-                  <td class="p-4 align-middle text-muted-foreground text-sm max-w-xs truncate">
-                    {author.bio || "-"}
+
+                  <td class="p-4 align-middle text-center">
+                    <label class="relative inline-flex items-center cursor-pointer">
+                      <input
+                        type="checkbox"
+                        class="sr-only peer status-toggle"
+                        data-id={author.id}
+                        data-name={author.name}
+                        checked={author.status === "active"}
+                      />
+                      <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600" />
+                      <span
+                        class={`ml-2 text-xs font-medium ${author.status === "active" ? "text-green-600" : "text-red-600"}`}
+                      >
+                        {author.status === "active" ? "Active" : "Inactive"}
+                      </span>
+                    </label>
                   </td>
                   <td class="p-4 align-middle text-right">
                     <div class="flex justify-end gap-2">
@@ -319,7 +335,7 @@ if (totalPages >= 1) {
             {
               authors.length === 0 && (
                 <tr>
-                  <td colspan="6" class="p-8 text-center text-muted-foreground">
+                  <td colspan="7" class="p-8 text-center text-muted-foreground">
                     No authors found matching your query
                   </td>
                 </tr>
@@ -417,7 +433,7 @@ if (totalPages >= 1) {
         const id = target.dataset.id;
         const name = target.dataset.name;
 
-        const confirmed = await window.showConfirm(
+        const confirmed = await (window as any).showConfirm(
           "Delete Author?",
           `Are you sure you want to delete "${name}"?`,
           "warning"
@@ -431,10 +447,10 @@ if (totalPages >= 1) {
 
             if (!res.ok) throw new Error("Failed to delete author");
 
-            window.showToast("success", "Author deleted successfully");
+            (window as any).showToast("success", "Author deleted successfully");
             setTimeout(() => location.reload(), 1000);
-          } catch (error) {
-            window.showToast("error", error.message);
+          } catch (error: any) {
+            (window as any).showToast("error", error.message);
           }
         }
       }
@@ -448,12 +464,12 @@ if (totalPages >= 1) {
 
     function updateSelectedCount() {
       const checked = document.querySelectorAll(".author-checkbox:checked");
-      // @ts-ignore
-      selectedCountSpan.textContent = checked.length;
+      if (selectedCountSpan)
+        selectedCountSpan.textContent = checked.length.toString();
       if (checked.length > 0) {
-        deleteSelectedBtn.classList.remove("hidden");
+        deleteSelectedBtn?.classList.remove("hidden");
       } else {
-        deleteSelectedBtn.classList.add("hidden");
+        deleteSelectedBtn?.classList.add("hidden");
       }
     }
 
@@ -478,7 +494,7 @@ if (totalPages >= 1) {
 
       if (ids.length === 0) return;
 
-      const confirmed = await window.showConfirm(
+      const confirmed = await (window as any).showConfirm(
         "Bulk Delete",
         `Delete ${ids.length} selected authors?`,
         "warning"
@@ -497,12 +513,65 @@ if (totalPages >= 1) {
         }
 
         if (errors > 0) {
-          window.showToast("warning", `Completed with ${errors} errors.`);
+          (window as any).showToast(
+            "warning",
+            `Completed with ${errors} errors.`
+          );
         } else {
-          window.showToast("success", "Authors deleted successfully");
+          (window as any).showToast("success", "Authors deleted successfully");
         }
         setTimeout(() => location.reload(), 1000);
       }
+    });
+
+    // Status Toggle
+    const statusToggles = document.querySelectorAll(".status-toggle");
+    statusToggles.forEach((toggle) => {
+      toggle.addEventListener("change", async (e: any) => {
+        const id = e.target.dataset.id;
+        const name = e.target.dataset.name;
+        const newStatus = e.target.checked ? "active" : "inactive";
+
+        try {
+          // We need to fetch current author data first to do a full update
+          // or we can allow the API to handle partial updates if we change it.
+          // For now, let's fetch the author data.
+          const authorRes = await fetch(`/api/authors?id=${id}`);
+          if (!authorRes.ok) throw new Error("Failed to fetch author data");
+          const authorData = await authorRes.json();
+
+          const updateData = {
+            ...authorData,
+            status: newStatus,
+          };
+
+          const res = await fetch(`/api/authors?id=${id}`, {
+            method: "PUT",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify(updateData),
+          });
+
+          if (!res.ok) throw new Error("Failed to update status");
+
+          (window as any).showToast(
+            "success",
+            `Author "${name}" is now ${newStatus}`
+          );
+
+          // Update the label text
+          const label = e.target.nextElementSibling?.nextElementSibling;
+          if (label) {
+            label.textContent =
+              newStatus.charAt(0).toUpperCase() + newStatus.slice(1);
+            label.className = `ml-2 text-xs font-medium ${newStatus === "active" ? "text-green-600" : "text-red-600"}`;
+          }
+        } catch (error: any) {
+          e.target.checked = !e.target.checked; // Revert
+          (window as any).showToast("error", error.message);
+        }
+      });
     });
   </script>
 </AdminLayout>

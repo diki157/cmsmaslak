@@ -60,6 +60,43 @@ export const POST = async ({ request }) => {
   }
 };
 
+export const PUT = async ({ request }) => {
+  try {
+    const url = new URL(request.url);
+    const id = url.searchParams.get("id");
+    const data = await request.json();
+    const { title, slug, content, status, keywords, thumbnail, thumbnail_alt } =
+      data;
+
+    const pool = await getDB();
+
+    await pool.query(
+      "UPDATE pages SET title = ?, slug = ?, content = ?, status = ?, keywords = ?, thumbnail = ?, thumbnail_alt = ? WHERE id = ?",
+      [
+        title,
+        slug,
+        content,
+        status || "draft",
+        keywords || "",
+        thumbnail || "",
+        thumbnail_alt || "",
+        id,
+      ]
+    );
+
+    return new Response(JSON.stringify({ success: true }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  } catch (error) {
+    console.error(error);
+    return new Response(JSON.stringify({ error: error.message }), {
+      status: 500,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+};
+
 export const DELETE = async ({ request }) => {
   try {
     const url = new URL(request.url);

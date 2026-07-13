@@ -1,0 +1,469 @@
+---
+import AdminLayout from "@/layouts/AdminLayout.astro";
+import Card from "@/components/ui/Card.astro";
+import CardContent from "@/components/ui/CardContent.astro";
+import Input from "@/components/ui/Input.astro";
+import Button from "@/components/ui/Button.astro";
+import { getDB } from "@/lib/db";
+
+const url = new URL(Astro.request.url);
+const id = url.searchParams.get("id");
+let slide: any = null;
+const pool = await getDB();
+let error = "";
+
+if (Astro.request.method === "POST" && pool) {
+  try {
+    const data = await Astro.request.formData();
+    const isEdit = !!data.get("id");
+    
+    const title = data.get("title")?.toString() || "";
+    const image = data.get("image")?.toString() || "";
+    const description = data.get("description")?.toString() || "";
+    const badges = data.get("badges")?.toString() || "";
+    const buttons = data.get("buttons")?.toString() || "[]";
+    const bottom_text = data.get("bottom_text")?.toString() || "";
+    const status = data.get("status")?.toString() || "active";
+    const slideId = data.get("id")?.toString();
+
+    if (isEdit) {
+      await pool.query(
+        `UPDATE carousels SET 
+          title = ?, image = ?, description = ?, badges = ?, buttons = ?,
+          bottom_text = ?, status = ?
+         WHERE id = ?`,
+        [title, image, description, badges, buttons, bottom_text, status, slideId]
+      );
+    } else {
+      await pool.query(
+        `INSERT INTO carousels (
+          title, image, description, badges, buttons,
+          bottom_text, status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [title, image, description, badges, buttons, bottom_text, status]
+      );
+    }
+    return Astro.redirect("/admin/carousel");
+  } catch (e: any) {
+    console.error(e);
+    error = e.message;
+  }
+}
+
+if (id && pool) {
+  try {
+    const [rows]: any = await pool.query(
+      "SELECT * FROM carousels WHERE id = ?",
+      [id],
+    );
+    if (rows.length > 0) {
+      slide = rows[0];
+    }
+  } catch (e) {
+    console.error(e);
+  }
+}
+---
+
+<AdminLayout title={slide ? "Edit Carousel Slide" : "Add Carousel Slide"}>
+  <div class="mb-6">
+    <h1 class="text-3xl font-bold">{slide ? "Edit Slide" : "Add Slide"}</h1>
+  </div>
+
+  <Card>
+    <CardContent class="p-6">
+      {error && <div class="mb-4 p-4 text-sm text-red-800 rounded-lg bg-red-50 dark:bg-gray-800 dark:text-red-400" role="alert">{error}</div>}
+      <form id="carousel-form" method="POST" class="space-y-6">
+        <input type="hidden" name="id" id="slide-id" value={slide?.id || ""} />
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div>
+            <label class="block text-sm font-medium mb-2">Title *</label>
+            <Input name="title" id="title" value={slide?.title || ""} required />
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-2">Image *</label>
+            <div class="space-y-3">
+              <Input name="image" id="image" type="text" value={slide?.image || ""} required placeholder="URL Gambar..." />
+              <div class="flex gap-2">
+                <button type="button" id="btn-upload-image" class="text-xs px-3 py-1.5 bg-white hover:bg-gray-50 border border-gray-300 rounded shadow-sm flex items-center gap-1 text-gray-700">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                  Upload File
+                </button>
+                <button type="button" id="btn-gallery-image" class="text-xs px-3 py-1.5 bg-white hover:bg-gray-50 border border-gray-300 rounded shadow-sm flex items-center gap-1 text-gray-700">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                  Pilih dari Gallery
+                </button>
+              </div>
+              <input type="file" id="image-upload-input" class="hidden" accept="image/*" />
+              <div id="image-preview-container" class={`mt-2 ${slide?.image ? "" : "hidden"}`}>
+                <img id="image-preview" src={slide?.image || ""} class="max-h-48 rounded-md object-contain border bg-gray-50 p-1" alt="Preview" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium mb-2">Description</label>
+          <textarea
+            name="description"
+            id="description"
+            rows="3"
+            class="w-full px-3 py-2 border rounded-md bg-background text-foreground border-input focus:outline-none focus:ring-2 focus:ring-ring"
+            >{slide?.description || ""}</textarea
+          >
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium mb-2">Badges</label>
+          <div id="badges-container" class="space-y-2">
+            <!-- Dynamic inputs will be rendered here -->
+          </div>
+          <button type="button" id="add-badge-btn" class="mt-2 text-sm text-primary font-medium hover:underline flex items-center gap-1">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" /></svg>
+            Tambah Badge
+          </button>
+          <input type="hidden" name="badges" id="badges" value={slide?.badges || ""} />
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium mb-2">Tombol Aksi (CTA)</label>
+          <div id="buttons-container" class="space-y-4">
+            <!-- Dynamic buttons will be rendered here -->
+          </div>
+          <button type="button" id="add-cta-btn" class="mt-2 text-sm text-primary font-medium hover:underline flex items-center gap-1">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" /></svg>
+            Tambah Tombol
+          </button>
+          <input type="hidden" name="buttons" id="buttons" value={slide?.buttons || "[]"} />
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div>
+            <label class="block text-sm font-medium mb-2">Bottom Text</label>
+            <Input
+              name="bottom_text"
+              id="bottom_text"
+              value={slide?.bottom_text || ""}
+              placeholder="Dipercaya sejak 2010"
+            />
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-2">Status</label>
+            <select
+              name="status"
+              id="status"
+              class="w-full px-3 py-2 border rounded-md bg-background text-foreground border-input focus:outline-none focus:ring-2 focus:ring-ring"
+            >
+              <option
+                value="active"
+                selected={slide?.status === "active" || !slide}>Active</option
+              >
+              <option value="inactive" selected={slide?.status === "inactive"}
+                >Inactive</option
+              >
+            </select>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-4">
+          <a
+            href="/admin/carousel"
+            class="px-4 py-2 border rounded-md hover:bg-muted transition-colors"
+            >Cancel</a
+          >
+          <Button type="submit" id="submit-btn">Save Slide</Button>
+        </div>
+      </form>
+    </CardContent>
+  </Card>
+
+  <script>
+    function initCarouselForm() {
+      const form = document.getElementById("carousel-form") as HTMLFormElement;
+      if (!form) return;
+      const idInput = document.getElementById("slide-id") as HTMLInputElement;
+
+      // Initialize Dynamic Badges
+      const badgesContainer = document.getElementById("badges-container");
+      const addBadgeBtn = document.getElementById("add-badge-btn");
+      const hiddenBadgesInput = document.getElementById("badges") as HTMLInputElement;
+
+      let badgesArray = hiddenBadgesInput?.value ? hiddenBadgesInput.value.split(",").map(b => b.trim()) : [""];
+      if (badgesArray.length === 0) badgesArray = [""];
+
+      function renderBadges() {
+        if (!badgesContainer) return;
+        badgesContainer.innerHTML = "";
+        badgesArray.forEach((badge, index) => {
+          const div = document.createElement("div");
+          div.className = "flex gap-2 items-center";
+          
+          const input = document.createElement("input");
+          input.type = "text";
+          input.className = "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50";
+          input.value = badge;
+          input.placeholder = "e.g. BPOM Tersertifikasi";
+          input.oninput = (e) => {
+            badgesArray[index] = (e.target as HTMLInputElement).value;
+          };
+          
+          const removeBtn = document.createElement("button");
+          removeBtn.type = "button";
+          removeBtn.className = "p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-md transition-colors";
+          removeBtn.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>';
+          removeBtn.onclick = () => {
+            badgesArray.splice(index, 1);
+            if (badgesArray.length === 0) badgesArray = [""];
+            renderBadges();
+          };
+          
+          div.appendChild(input);
+          div.appendChild(removeBtn);
+          badgesContainer.appendChild(div);
+        });
+      }
+
+      if (badgesContainer && addBadgeBtn) {
+        renderBadges();
+        addBadgeBtn.addEventListener("click", () => {
+          badgesArray.push("");
+          renderBadges();
+        });
+      }
+
+      // Initialize Dynamic CTA Buttons
+      // Image Upload and Preview Logic
+      const imageInput = document.getElementById("image") as HTMLInputElement;
+      const imagePreviewContainer = document.getElementById("image-preview-container");
+      const imagePreview = document.getElementById("image-preview") as HTMLImageElement;
+      const btnUpload = document.getElementById("btn-upload-image");
+      const fileInput = document.getElementById("image-upload-input") as HTMLInputElement;
+
+      imageInput?.addEventListener("input", (e) => {
+        const val = (e.target as HTMLInputElement).value;
+        if (val && imagePreviewContainer && imagePreview) {
+          imagePreview.src = val;
+          imagePreviewContainer.classList.remove("hidden");
+        } else if (imagePreviewContainer) {
+          imagePreviewContainer.classList.add("hidden");
+        }
+      });
+
+      btnUpload?.addEventListener("click", () => fileInput?.click());
+
+      fileInput?.addEventListener("change", async (e) => {
+        const file = (e.target as HTMLInputElement).files?.[0];
+        if (!file) return;
+        const formData = new FormData();
+        formData.append("file", file);
+        try {
+          if(btnUpload) btnUpload.innerHTML = "Uploading...";
+          const res = await fetch("/api/upload", { method: "POST", body: formData });
+          const data = await res.json();
+          if (data.url && imageInput && imagePreview && imagePreviewContainer) {
+            imageInput.value = data.url;
+            imagePreview.src = data.url;
+            imagePreviewContainer.classList.remove("hidden");
+          }
+        } catch (err) {
+          console.error("Upload error:", err);
+          alert("Gagal mengunggah gambar");
+        } finally {
+          if(btnUpload) btnUpload.innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg> Upload File`;
+        }
+      });
+
+      // Gallery Modal Logic
+      const btnGallery = document.getElementById("btn-gallery-image");
+      const galleryModal = document.getElementById("gallery-modal");
+      const closeGalleryBtn = document.getElementById("close-gallery-btn");
+      const closeGalleryBg = document.getElementById("close-gallery-bg");
+      const galleryItemsContainer = document.getElementById("gallery-items-container");
+      const gallerySearch = document.getElementById("gallery-search") as HTMLInputElement;
+      let galleryImages: any[] = [];
+
+      function closeGallery() {
+        galleryModal?.classList.add("hidden");
+      }
+
+      closeGalleryBtn?.addEventListener("click", closeGallery);
+      closeGalleryBg?.addEventListener("click", closeGallery);
+
+      btnGallery?.addEventListener("click", async () => {
+        galleryModal?.classList.remove("hidden");
+        if (galleryItemsContainer) {
+          try {
+            const res = await fetch("/api/gallery");
+            galleryImages = await res.json();
+            renderGallery();
+          } catch(e) {
+             galleryItemsContainer.innerHTML = '<div class="col-span-full py-10 text-center text-red-500">Gagal memuat gallery</div>';
+          }
+        }
+      });
+
+      function renderGallery(filter = "") {
+        if (!galleryItemsContainer) return;
+        const filtered = galleryImages.filter((img: any) =>
+          img.original_name.toLowerCase().includes(filter.toLowerCase())
+        );
+
+        galleryItemsContainer.innerHTML = filtered
+          .map((img: any) => `
+          <div class="relative aspect-square bg-gray-100 rounded-md overflow-hidden cursor-pointer group" onclick="window.selectGalleryImage('${img.path}')">
+            <img src="${img.path}" alt="${img.original_name}" class="w-full h-full object-cover transition-transform group-hover:scale-110" loading="lazy" />
+            <div class="absolute bottom-0 left-0 right-0 bg-black/60 text-white text-[10px] p-1 truncate">
+              ${img.original_name}
+            </div>
+          </div>
+          `).join("");
+
+        if (filtered.length === 0) {
+          galleryItemsContainer.innerHTML = `<div class="col-span-full py-10 text-center text-muted-foreground">Tidak ada gambar ditemukan.</div>`;
+        }
+      }
+
+      gallerySearch?.addEventListener("input", (e) => renderGallery((e.target as HTMLInputElement).value));
+
+      (window as any).selectGalleryImage = function(url: string) {
+        if (imageInput && imagePreview && imagePreviewContainer) {
+          imageInput.value = url;
+          imagePreview.src = url;
+          imagePreviewContainer.classList.remove("hidden");
+        }
+        closeGallery();
+      };
+
+      let buttonsArray: any[] = [];
+      const hiddenButtonsInput = document.getElementById("buttons") as HTMLInputElement;
+      try {
+        buttonsArray = hiddenButtonsInput?.value ? JSON.parse(hiddenButtonsInput.value) : [];
+      } catch(e) {
+        buttonsArray = [];
+      }
+      if (buttonsArray.length === 0) buttonsArray = [{text: "", link: "", color: "#2563eb"}];
+
+      function renderButtons() {
+        const buttonsContainer = document.getElementById("buttons-container");
+        if (!buttonsContainer) return;
+        buttonsContainer.innerHTML = "";
+        buttonsArray.forEach((btnObj, index) => {
+          const div = document.createElement("div");
+          div.className = "p-4 border rounded-md space-y-4 relative bg-gray-50/50 dark:bg-gray-800/50";
+          
+          const row1 = document.createElement("div");
+          row1.className = "grid grid-cols-1 md:grid-cols-2 gap-4";
+          
+          const textDiv = document.createElement("div");
+          textDiv.innerHTML = '<label class="block text-xs font-medium mb-1">Text</label>';
+          const textInput = document.createElement("input");
+          textInput.type = "text";
+          textInput.className = "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+          textInput.value = btnObj.text || "";
+          textInput.oninput = (e) => { buttonsArray[index].text = (e.target as HTMLInputElement).value; };
+          textDiv.appendChild(textInput);
+
+          const linkDiv = document.createElement("div");
+          linkDiv.innerHTML = '<label class="block text-xs font-medium mb-1">Link</label>';
+          const linkInput = document.createElement("input");
+          linkInput.type = "text";
+          linkInput.className = "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+          linkInput.value = btnObj.link || "";
+          linkInput.oninput = (e) => { buttonsArray[index].link = (e.target as HTMLInputElement).value; };
+          linkDiv.appendChild(linkInput);
+
+          const colorDiv = document.createElement("div");
+          colorDiv.innerHTML = '<label class="block text-xs font-medium mb-1">Color</label>';
+          const colorInput = document.createElement("input");
+          colorInput.type = "color";
+          colorInput.className = "h-10 w-16 rounded-md border border-input bg-background px-1 py-1 cursor-pointer";
+          colorInput.value = btnObj.color || "#2563eb";
+          colorInput.oninput = (e) => { buttonsArray[index].color = (e.target as HTMLInputElement).value; };
+          colorDiv.appendChild(colorInput);
+
+          row1.appendChild(textDiv);
+          row1.appendChild(linkDiv);
+          
+          const row2 = document.createElement("div");
+          row2.className = "flex justify-between items-end";
+          row2.appendChild(colorDiv);
+
+          const removeBtn = document.createElement("button");
+          removeBtn.type = "button";
+          removeBtn.className = "text-xs text-red-500 hover:underline flex items-center gap-1";
+          removeBtn.innerHTML = '<svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg> Hapus Tombol';
+          removeBtn.onclick = () => {
+            buttonsArray.splice(index, 1);
+            if (buttonsArray.length === 0) buttonsArray = [{text: "", link: "", color: "#2563eb"}];
+            renderButtons();
+          };
+          row2.appendChild(removeBtn);
+
+          div.appendChild(row1);
+          div.appendChild(row2);
+          buttonsContainer.appendChild(div);
+        });
+      }
+
+      const addCtaBtn = document.getElementById("add-cta-btn");
+      if (addCtaBtn) {
+        renderButtons();
+        addCtaBtn.addEventListener("click", () => {
+          buttonsArray.push({text: "", link: "", color: "#2563eb"});
+          renderButtons();
+        });
+      }
+
+      form.addEventListener("submit", (e) => {
+        // e.preventDefault(); is REMOVED so the browser performs the POST.
+        
+        // Before submit, update hidden fields based on dynamic inputs
+        if (hiddenBadgesInput && badgesArray) {
+          hiddenBadgesInput.value = badgesArray.filter(b => b.trim() !== "").join(",");
+        }
+        if (hiddenButtonsInput && buttonsArray) {
+          hiddenButtonsInput.value = JSON.stringify(buttonsArray);
+        }
+
+        const btn = document.getElementById("submit-btn");
+        if (btn) btn.textContent = "Saving...";
+      });
+    }
+
+    document.addEventListener("astro:page-load", initCarouselForm);
+    if (
+      document.readyState === "complete" ||
+      document.readyState === "interactive"
+    ) {
+      initCarouselForm();
+    } else {
+      document.addEventListener("DOMContentLoaded", initCarouselForm);
+    }
+  </script>
+</AdminLayout>
+
+<!-- Gallery Modal for Carousel -->
+<div id="gallery-modal" class="fixed inset-0 z-[200] hidden overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+  <div class="flex items-center justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
+    <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" aria-hidden="true" id="close-gallery-bg"></div>
+    <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
+    <div class="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-4xl sm:w-full">
+      <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
+        <div class="flex justify-between items-center mb-4">
+          <h3 class="text-lg font-medium leading-6 text-gray-900" id="modal-title">Select Image from Gallery</h3>
+          <button type="button" class="text-gray-400 hover:text-gray-500" id="close-gallery-btn">
+            <span class="sr-only">Close</span>
+            <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+          </button>
+        </div>
+        <div class="mb-4">
+          <Input type="text" id="gallery-search" placeholder="Search images by name..." />
+        </div>
+        <div id="gallery-items-container" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 max-h-[50vh] overflow-y-auto p-1">
+          <div class="col-span-full py-10 text-center text-muted-foreground" id="gallery-loading">Memuat...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

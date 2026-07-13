@@ -1,0 +1,6 @@
+dev 
+
+build ulang : yarn build-dev
+docker  build -t sinar12/dev-cmspky-fe:latest .
+docker tag sinar12/dev-cmspky-fe:latest harbor.sinar12.co.id/sinar12/dev-cmspky-fe:latest
+docker push harbor.sinar12.co.id/sinar12/dev-cmspky-fe:latest

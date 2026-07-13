@@ -51,9 +51,16 @@ export const POST = async ({ request }) => {
     const data = await request.json();
     const { name, code, link, image, status, home } = data;
 
+    // Process image if it is base64
+    let processedImage = image;
+    if (image && image.startsWith("data:image")) {
+      const { processBase64Image } = await import("@/lib/image-utils");
+      processedImage = await processBase64Image(image);
+    }
+
     const [result] = await pool.query(
       "INSERT INTO ads (name, code, link, image, status, home) VALUES (?, ?, ?, ?, ?, ?)",
-      [name, code, link, image, status || "active", home || false]
+      [name, code, link, processedImage, status || "active", home || false]
     );
 
     return new Response(
@@ -90,9 +97,16 @@ export const PUT = async ({ request }) => {
       });
     }
 
+    // Process image if it is base64
+    let processedImage = image;
+    if (image && image.startsWith("data:image")) {
+      const { processBase64Image } = await import("@/lib/image-utils");
+      processedImage = await processBase64Image(image);
+    }
+
     await pool.query(
       "UPDATE ads SET name = ?, code = ?, link = ?, image = ?, status = ?, home = ? WHERE id = ?",
-      [name, code, link, image, status, home, id]
+      [name, code, link, processedImage, status, home, id]
     );
 
     return new Response(JSON.stringify({ success: true }), { status: 200 });

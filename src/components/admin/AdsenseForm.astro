@@ -1,0 +1,166 @@
+---
+import Card from "@/components/ui/Card.astro";
+import CardHeader from "@/components/ui/CardHeader.astro";
+import CardTitle from "@/components/ui/CardTitle.astro";
+import CardContent from "@/components/ui/CardContent.astro";
+import Label from "@/components/ui/Label.astro";
+import Input from "@/components/ui/Input.astro";
+import Select from "@/components/ui/Select.astro";
+import Button from "@/components/ui/Button.astro";
+
+const { adsense = null } = Astro.props;
+const isEdit = !!adsense;
+---
+
+<form id="adsense-form" class="space-y-6">
+  <Card>
+    <CardHeader>
+      <CardTitle>{isEdit ? "Edit AdSense" : "Create New AdSense"}</CardTitle>
+    </CardHeader>
+    <CardContent class="space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="space-y-2">
+          <Label htmlFor="name">Name *</Label>
+          <Input
+            id="name"
+            name="name"
+            value={adsense?.name || ""}
+            placeholder="e.g. Google Adsense Sidebar"
+            required
+          />
+        </div>
+        <div class="space-y-2">
+          <Label htmlFor="position">Position *</Label>
+          <Select id="position" name="position" required>
+            <option value="home" selected={adsense?.position === "home"}
+              >Beranda - Di Bawah Produk</option
+            >
+            <option value="sidebar" selected={adsense?.position === "sidebar"}
+              >Artikel - Sidebar (Di Bawah Produk)</option
+            >
+            <option
+              value="article_top"
+              selected={adsense?.position === "article_top"}
+              >Artikel - Atas Konten</option
+            >
+            <option
+              value="article_middle"
+              selected={adsense?.position === "article_middle"}
+              >Artikel - Tengah Konten</option
+            >
+            <option
+              value="article_bottom"
+              selected={adsense?.position === "article_bottom"}
+              >Artikel - Bawah Konten</option
+            >
+            <option value="top" selected={adsense?.position === "top"}
+              >Top Header</option
+            >
+            <option value="bottom" selected={adsense?.position === "bottom"}
+              >Bottom Footer</option
+            >
+            <option value="floating" selected={adsense?.position === "floating"}
+              >Floating</option
+            >
+          </Select>
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <Label htmlFor="script">AdSense Script / Code *</Label>
+        <textarea
+          id="script"
+          name="script"
+          rows="10"
+          class="w-full p-3 bg-background border border-input rounded-md font-mono text-sm focus:ring-2 focus:ring-primary focus:border-transparent"
+          placeholder="Paste your ad code here..."
+          required>{adsense?.script || ""}</textarea
+        >
+      </div>
+
+      <div class="space-y-4">
+        <Label>Status</Label>
+        <div class="flex items-center gap-3">
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input
+              type="checkbox"
+              id="status-toggle"
+              class="sr-only peer"
+              checked={!adsense || adsense.status === "active"}
+            />
+            <div
+              class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-green-600"
+            >
+            </div>
+          </label>
+          <span id="status-label" class="text-sm font-medium">
+            {!adsense || adsense.status === "active" ? "Active" : "Inactive"}
+          </span>
+        </div>
+      </div>
+
+      <div class="pt-4">
+        <Button type="submit" class="w-full md:w-auto">
+          {isEdit ? "Update AdSense" : "Create AdSense"}
+        </Button>
+      </div>
+    </CardContent>
+  </Card>
+</form>
+
+<script is:inline src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script define:vars={{ isEdit, adsense }}>
+  document.addEventListener("DOMContentLoaded", () => {
+    const form = document.getElementById("adsense-form");
+    const statusToggle = document.getElementById("status-toggle");
+    const statusLabel = document.getElementById("status-label");
+
+    // Update label text on toggle change
+    statusToggle.addEventListener("change", (e) => {
+      statusLabel.textContent = e.target.checked ? "Active" : "Inactive";
+    });
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const formData = new FormData(form);
+      const data = Object.fromEntries(formData);
+
+      // Manually add status from toggle
+      data.status = statusToggle.checked ? "active" : "inactive";
+
+      if (isEdit && adsense) {
+        data.id = adsense.id;
+      }
+
+      try {
+        const res = await fetch("/api/adsense", {
+          method: isEdit ? "PUT" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data),
+        });
+
+        const result = await res.json();
+
+        if (res.ok) {
+          Swal.fire({
+            icon: "success",
+            title: "Success",
+            text: isEdit
+              ? "AdSense updated successfully"
+              : "AdSense created successfully",
+            timer: 1500,
+            showConfirmButton: false,
+          }).then(() => {
+            window.location.href = "/admin/adsense";
+          });
+        } else {
+          Swal.fire("Error", result.error || "Operation failed", "error");
+        }
+      } catch (error) {
+        console.error("Submit error:", error);
+        Swal.fire("Error", "An unexpected error occurred", "error");
+      }
+    });
+  });
+</script>

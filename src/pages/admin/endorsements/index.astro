@@ -1,0 +1,229 @@
+---
+import AdminLayout from "@/layouts/AdminLayout.astro";
+import Card from "@/components/ui/Card.astro";
+import CardContent from "@/components/ui/CardContent.astro";
+import Button from "@/components/ui/Button.astro";
+import { SquarePen, Trash2, Plus, Image as ImageIcon } from "@lucide/astro";
+import { getDB } from "@/lib/db";
+
+const pool = await getDB();
+let endorsements = [];
+
+const positionLabels: Record<string, string> = {
+  home_top: "Home - Atas",
+  home_middle: "Home - Tengah",
+  home_bottom: "Home - Bawah",
+  article_top: "Artikel - Atas",
+  article_middle: "Artikel - Tengah",
+  article_bottom: "Artikel - Bawah",
+  page_top: "Halaman - Atas",
+  page_bottom: "Halaman - Bawah",
+  sidebar: "Sidebar (Global)",
+};
+
+if (pool) {
+  const [rows] = await pool.query(
+    "SELECT * FROM endorsements ORDER BY created_at DESC"
+  );
+  endorsements = rows;
+}
+---
+
+<AdminLayout title="Endorsement Ads">
+  <div class="flex justify-between items-center mb-6">
+    <div>
+      <h1 class="text-3xl font-bold text-foreground">Endorsements</h1>
+      <p class="text-sm text-muted-foreground">
+        Manage your endorsement ads and banners
+      </p>
+    </div>
+    <a href="/admin/endorsements/create">
+      <Button className="flex items-center gap-2">
+        <Plus size={18} /> Add New Endorsement
+      </Button>
+    </a>
+  </div>
+
+  <Card>
+    <CardContent class="p-0 overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="bg-muted/50 border-b">
+              <th class="px-4 py-3 text-left font-medium text-muted-foreground"
+                >Image</th
+              >
+              <th class="px-4 py-3 text-left font-medium text-muted-foreground"
+                >Name</th
+              >
+              <th class="px-4 py-3 text-left font-medium text-muted-foreground"
+                >Position</th
+              >
+              <th class="px-4 py-3 text-left font-medium text-muted-foreground"
+                >Visibility</th
+              >
+              <th class="px-4 py-3 text-left font-medium text-muted-foreground"
+                >Status</th
+              >
+              <th class="px-4 py-3 text-right font-medium text-muted-foreground"
+                >Actions</th
+              >
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-border">
+            {
+              endorsements.length > 0 ? (
+                endorsements.map((item: any) => (
+                  <tr class="hover:bg-muted/30 transition-colors">
+                    <td class="px-4 py-4">
+                      {item.image ? (
+                        <img
+                          src={item.image}
+                          alt={item.name}
+                          class="w-12 h-12 object-cover rounded border"
+                        />
+                      ) : (
+                        <div class="w-12 h-12 bg-muted flex items-center justify-center rounded border">
+                          <ImageIcon size={16} class="text-muted-foreground" />
+                        </div>
+                      )}
+                    </td>
+                    <td class="px-4 py-4 font-medium">{item.name}</td>
+                    <td class="px-4 py-4">
+                      <span class="px-2 py-1 bg-secondary text-secondary-foreground rounded text-xs">
+                        {positionLabels[item.position] || item.position}
+                      </span>
+                    </td>
+                    <td class="px-4 py-4">
+                      <div class="flex flex-wrap gap-1">
+                        {item.show_home ? (
+                          <span class="px-1.5 py-0.5 bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 rounded text-[10px] uppercase font-bold">
+                            Home
+                          </span>
+                        ) : null}
+                        {item.show_article ? (
+                          <span class="px-1.5 py-0.5 bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400 rounded text-[10px] uppercase font-bold">
+                            Article
+                          </span>
+                        ) : null}
+                        {item.show_page ? (
+                          <span class="px-1.5 py-0.5 bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400 rounded text-[10px] uppercase font-bold">
+                            Page
+                          </span>
+                        ) : null}
+                        {!item.show_home &&
+                          !item.show_article &&
+                          !item.show_page && (
+                            <span class="text-muted-foreground">-</span>
+                          )}
+                      </div>
+                    </td>
+                    <td class="px-4 py-4">
+                      <label class="relative inline-flex items-center cursor-pointer">
+                        <input
+                          type="checkbox"
+                          class="sr-only peer status-toggle"
+                          data-id={item.id}
+                          checked={item.status === "active"}
+                        />
+                        <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-green-600" />
+                      </label>
+                    </td>
+                    <td class="px-4 py-4 text-right">
+                      <div class="flex items-center justify-end gap-2">
+                        <a
+                          href={`/admin/endorsements/edit/${item.id}`}
+                          class="p-2 hover:bg-muted rounded-md transition-colors text-blue-500"
+                        >
+                          <SquarePen size={18} />
+                        </a>
+                        <button
+                          class="p-2 hover:bg-muted rounded-md transition-colors text-red-500 delete-btn"
+                          data-id={item.id}
+                          data-name={item.name}
+                        >
+                          <Trash2 size={18} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td
+                    colspan="6"
+                    class="px-4 py-10 text-center text-muted-foreground"
+                  >
+                    No endorsements found.
+                  </td>
+                </tr>
+              )
+            }
+          </tbody>
+        </table>
+      </div>
+    </CardContent>
+  </Card>
+
+  <script is:inline src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script>
+    declare var Swal: any;
+
+    // Delete functionality
+    document.querySelectorAll(".delete-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = (btn as HTMLElement).dataset.id;
+        const name = (btn as HTMLElement).dataset.name;
+
+        const result = await Swal.fire({
+          title: "Are you sure?",
+          text: `Delete endorsement "${name}"?`,
+          icon: "warning",
+          showCancelButton: true,
+          confirmButtonColor: "#ef4444",
+          confirmButtonText: "Yes, delete it!",
+        });
+
+        if (result.isConfirmed) {
+          try {
+            const res = await fetch(`/api/endorsements?id=${id}`, {
+              method: "DELETE",
+            });
+            if (res.ok) {
+              window.location.reload();
+            } else {
+              Swal.fire("Error", "Failed to delete", "error");
+            }
+          } catch (e) {
+            Swal.fire("Error", "Network error", "error");
+          }
+        }
+      });
+    });
+
+    // Status toggle
+    document.querySelectorAll(".status-toggle").forEach((toggle) => {
+      toggle.addEventListener("change", async (e) => {
+        const id = (e.target as HTMLElement).dataset.id;
+        const isChecked = (e.target as HTMLInputElement).checked;
+        const newStatus = isChecked ? "active" : "inactive";
+
+        try {
+          const resGet = await fetch(`/api/endorsements?id=${id}`);
+          const data = await resGet.json();
+
+          const res = await fetch("/api/endorsements", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...data, status: newStatus }),
+          });
+
+          if (!res.ok) throw new Error();
+        } catch (err) {
+          (e.target as HTMLInputElement).checked = !isChecked;
+          Swal.fire("Error", "Failed to update status", "error");
+        }
+      });
+    });
+  </script>
+</AdminLayout>

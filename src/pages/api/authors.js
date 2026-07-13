@@ -38,7 +38,7 @@ export const POST = async ({ request }) => {
 
   try {
     const data = await request.json();
-    const { name, bio, photo, email, social_links } = data;
+    const { name, bio, photo, email, social_links, status } = data;
 
     console.log("Creating author:", {
       name,
@@ -47,9 +47,23 @@ export const POST = async ({ request }) => {
       hasSocial: !!social_links,
     });
 
+    // Process photo if it exists (assuming it's base64)
+    let processedPhoto = photo;
+    if (photo && photo.startsWith("data:image")) {
+      const { processBase64Image } = await import("@/lib/image-utils");
+      processedPhoto = await processBase64Image(photo);
+    }
+
     const [result] = await pool.query(
-      "INSERT INTO authors (name, bio, photo, email, social_links) VALUES (?, ?, ?, ?, ?)",
-      [name, bio || null, photo || null, email || null, social_links || null]
+      "INSERT INTO authors (name, bio, photo, email, social_links, status) VALUES (?, ?, ?, ?, ?, ?)",
+      [
+        name,
+        bio || null,
+        processedPhoto || null,
+        email || null,
+        social_links || null,
+        status || "active",
+      ]
     );
 
     return new Response(
@@ -78,19 +92,43 @@ export const PUT = async ({ request, url }) => {
 
   try {
     const data = await request.json();
-    const { name, bio, photo, email, social_links } = data;
+    const { name, bio, photo, email, social_links, status } = data;
 
-    await pool.query(
-      "UPDATE authors SET name = ?, bio = ?, photo = ?, email = ?, social_links = ? WHERE id = ?",
+    console.log(`Updating author ID: ${id}`, {
+      name,
+      email,
+      hasPhoto: !!photo,
+      hasSocial: !!social_links,
+    });
+
+    // Process photo if it is new base64
+    let processedPhoto = photo;
+    if (photo && photo.startsWith("data:image")) {
+      const { processBase64Image } = await import("@/lib/image-utils");
+      processedPhoto = await processBase64Image(photo);
+    }
+
+    const [result] = await pool.query(
+      "UPDATE authors SET name = ?, bio = ?, photo = ?, email = ?, social_links = ?, status = ? WHERE id = ?",
       [
         name,
         bio || null,
-        photo || null,
+        processedPhoto || null,
         email || null,
         social_links || null,
+        status || "active",
         id,
       ]
     );
+
+    console.log("Update result:", result);
+
+    if (result.affectedRows === 0) {
+      return new Response(JSON.stringify({ error: "Author not found" }), {
+        status: 404,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
 
     return new Response(JSON.stringify({ success: true }), {
       status: 200,

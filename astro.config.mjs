@@ -8,6 +8,7 @@ process.env.WASM_BINARY_FILE = "";
 
 // https://astro.build/config
 export default defineConfig({
+  site: "https://elmaslak.com",
   output: "server",
   adapter: node({
     mode: "middleware",
@@ -17,6 +18,9 @@ export default defineConfig({
     ssr: {
       external: ["mysql2", "dotenv", "express", "multer"],
       noExternal: ["@/lib/db"],
+    },
+    build: {
+      cssMinify: 'esbuild'
     },
     resolve: {
       alias: {

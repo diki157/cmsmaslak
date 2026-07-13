@@ -4,7 +4,7 @@ import { getDB } from "@/lib/db";
 const pool = await getDB();
 let settings: Record<string, any> = {};
 let footerMenu: any[] = [];
-let categories: any[] = [];
+let latestArticles: any[] = [];
 let socialMedia: any[] = [];
 
 if (pool) {
@@ -32,14 +32,17 @@ if (pool) {
     }
   }
 
-  // Get top 5 categories
-  const [catRows]: any = await pool.query(`
-    SELECT id, name, slug 
-    FROM categories 
-    ORDER BY name ASC 
-    LIMIT 5
- `);
-  categories = catRows;
+  // Get latest articles
+  const [latestRows]: any = await pool.query(`
+    SELECT title, slug 
+    FROM articles 
+    WHERE status = 'published'
+    ORDER BY created_at DESC 
+    LIMIT 3
+  `);
+  latestArticles = latestRows;
+
+  latestArticles = latestRows;
 }
 
 const siteTitle = settings.site_title || "CMS Maslak";
@@ -78,7 +81,7 @@ const socialIcons: Record<string, string> = {
 
   <!-- Content -->
   <div class="relative z-10 max-w-[1440px] mx-auto px-5 lg:px-20 text-white">
-    <div class="grid grid-cols-1 md:grid-cols-4 gap-12 mb-8">
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-12 mb-8">
       <!-- Column 1: About -->
       <div>
         <h3 class="font-bold text-lg mb-4">{siteTitle}</h3>
@@ -144,24 +147,24 @@ const socialIcons: Record<string, string> = {
         </ul>
       </div>
 
-      <!-- Column 3: Categories -->
+      <!-- Column 3: Latest Articles -->
       <div>
-        <h4 class="font-semibold mb-4">Kategori</h4>
-        <ul class="space-y-2 text-sm text-gray-300">
+        <h4 class="font-semibold mb-4">Artikel Terbaru</h4>
+        <ul class="space-y-3 text-sm text-gray-300">
           {
-            categories.length > 0 ? (
-              categories.map((cat: any) => (
+            latestArticles.length > 0 ? (
+              latestArticles.map((article: any) => (
                 <li>
                   <a
-                    href={`/category/${cat.slug}`}
-                    class="hover:text-white transition-colors"
+                    href={`/article/${article.slug}`}
+                    class="hover:text-white transition-colors line-clamp-1"
                   >
-                    {cat.name}
+                    {article.title}
                   </a>
                 </li>
               ))
             ) : (
-              <li class="text-gray-400">Tidak ada kategori</li>
+              <li class="text-gray-400">Tidak ada artikel</li>
             )
           }
         </ul>

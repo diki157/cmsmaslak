@@ -17,6 +17,7 @@ export interface Article {
   author_id?: number;
   featured_image?: string;
   seo_score?: number;
+  scheduled_publish?: Date | string;
 }
 
 export interface Category {

@@ -12,11 +12,11 @@ import Button from "@/components/ui/Button.astro";
 
 <AdminLayout title="Create Page">
   <div
-    class="flex flex-col h-[calc(100vh-4rem)] -mx-4 -mb-4 sm:-mx-6 sm:-mb-6 lg:-mx-8 lg:-mb-8 mt-4"
+    class="flex flex-col h-[calc(100vh-4rem)] -mx-4 -mb-4 sm:-mx-6 sm:-mb-6 lg:-mx-8 lg:-mb-8 mt-4 dark:bg-slate-950"
   >
     <!-- Top Bar -->
     <div
-      class="bg-white border-b px-6 py-3 flex items-center justify-between sticky top-0 z-50"
+      class="bg-white dark:bg-slate-900 border-b dark:border-slate-800 px-6 py-3 flex items-center justify-between sticky top-0 z-50"
     >
       <div class="flex items-center gap-4">
         <a href="/admin/pages">
@@ -41,6 +41,7 @@ import Button from "@/components/ui/Button.astro";
         </div>
       </div>
       <div class="flex items-center gap-3">
+        <div id="global-paste-container"></div>
         <Button variant="outline" id="preview-btn">
           <svg
             class="w-4 h-4 mr-2"
@@ -85,12 +86,16 @@ import Button from "@/components/ui/Button.astro";
       <!-- Left Sidebar: Page Settings, Components & Properties -->
       <div
         id="left-sidebar"
-        class="w-80 bg-gray-50 border-r flex flex-col overflow-y-auto transition-all duration-300"
+        class="w-80 bg-gray-50 dark:bg-slate-900 border-r dark:border-slate-800 flex flex-col overflow-y-auto transition-all duration-300"
       >
         <!-- Page Settings Section -->
-        <div class="p-4 border-b bg-white">
+        <div
+          class="p-4 border-b dark:border-slate-800 bg-white dark:bg-slate-900"
+        >
           <div class="flex justify-between items-center mb-3">
-            <h3 class="font-semibold text-sm text-gray-900">Page Settings</h3>
+            <h3 class="font-semibold text-sm text-gray-900 dark:text-white">
+              Page Settings
+            </h3>
             <button
               id="toggle-sidebar-btn"
               class="text-gray-500 hover:text-gray-700"
@@ -116,7 +121,7 @@ import Button from "@/components/ui/Button.astro";
                 id="title"
                 name="title"
                 placeholder="e.g. About Us"
-                class="bg-white"
+                class="bg-white dark:bg-slate-800 dark:border-slate-700 dark:text-white"
               />
             </div>
             <div>
@@ -126,12 +131,16 @@ import Button from "@/components/ui/Button.astro";
                 id="slug"
                 name="slug"
                 placeholder="e.g. about-us"
-                class="bg-white"
+                class="bg-white dark:bg-slate-800 dark:border-slate-700 dark:text-white"
               />
             </div>
             <div>
               <Label htmlFor="status">Status</Label>
-              <Select id="status" name="status" class="bg-white">
+              <Select
+                id="status"
+                name="status"
+                class="bg-white dark:bg-slate-800 dark:border-slate-700 dark:text-white"
+              >
                 <option value="draft">Draft</option>
                 <option value="published">Published</option>
               </Select>
@@ -143,7 +152,7 @@ import Button from "@/components/ui/Button.astro";
                 id="keywords"
                 name="keywords"
                 placeholder="e.g. islamic, education, community"
-                class="bg-white"
+                class="bg-white dark:bg-slate-800 dark:border-slate-700 dark:text-white"
               />
               <p class="text-xs text-gray-500 mt-1">Separate with commas</p>
             </div>
@@ -154,7 +163,7 @@ import Button from "@/components/ui/Button.astro";
                 id="thumbnail-upload"
                 name="thumbnail"
                 accept="image/*"
-                class="bg-white"
+                class="bg-white dark:bg-slate-800 dark:border-slate-700 dark:text-white file:text-white"
               />
               <p class="text-xs text-gray-500 mt-1">Upload page thumbnail</p>
             </div>
@@ -165,7 +174,7 @@ import Button from "@/components/ui/Button.astro";
                 id="thumbnail-url"
                 name="thumbnail-url"
                 placeholder="https://example.com/image.jpg"
-                class="bg-white"
+                class="bg-white dark:bg-slate-800 dark:border-slate-700 dark:text-white"
               />
             </div>
             <div>
@@ -175,7 +184,7 @@ import Button from "@/components/ui/Button.astro";
                 id="thumbnail-alt"
                 name="thumbnail-alt"
                 placeholder="Describe the thumbnail"
-                class="bg-white"
+                class="bg-white dark:bg-slate-800 dark:border-slate-700 dark:text-white"
               />
             </div>
             <div id="thumbnail-preview" class="hidden">
@@ -193,12 +202,16 @@ import Button from "@/components/ui/Button.astro";
         <!-- Components Section -->
         <div class="border-b">
           <div
-            class="p-4 border-b bg-gray-50 flex justify-between items-center cursor-pointer"
+            class="p-4 border-b dark:border-slate-800 bg-gray-50 dark:bg-slate-900 flex justify-between items-center cursor-pointer"
             id="components-header"
           >
             <div>
-              <h3 class="font-semibold text-sm text-gray-900">Components</h3>
-              <p class="text-xs text-gray-500">Drag or click to add</p>
+              <h3 class="font-semibold text-sm text-gray-900 dark:text-white">
+                Components
+              </h3>
+              <p class="text-xs text-gray-500 dark:text-gray-400">
+                Drag or click to add
+              </p>
             </div>
             <button
               type="button"
@@ -221,11 +234,11 @@ import Button from "@/components/ui/Button.astro";
             </button>
           </div>
           <div
-            class="p-4 grid grid-cols-2 gap-3 bg-white"
+            class="p-4 grid grid-cols-2 gap-3 bg-white dark:bg-slate-900"
             id="components-content"
           >
             <button
-              class="component-btn flex flex-col items-center justify-center p-3 bg-gray-50 border rounded-lg hover:border-primary hover:text-primary transition-all shadow-sm"
+              class="component-btn flex flex-col items-center justify-center p-3 bg-gray-50 dark:bg-slate-800 border dark:border-slate-700 rounded-lg hover:border-primary hover:text-primary dark:text-white transition-all shadow-sm"
               data-type="heading"
             >
               <svg
@@ -242,7 +255,7 @@ import Button from "@/components/ui/Button.astro";
               <span class="text-xs font-medium">Heading</span>
             </button>
             <button
-              class="component-btn flex flex-col items-center justify-center p-3 bg-gray-50 border rounded-lg hover:border-primary hover:text-primary transition-all shadow-sm"
+              class="component-btn flex flex-col items-center justify-center p-3 bg-gray-50 dark:bg-slate-800 border dark:border-slate-700 rounded-lg hover:border-primary hover:text-primary dark:text-white transition-all shadow-sm"
               data-type="text"
             >
               <svg
@@ -259,7 +272,7 @@ import Button from "@/components/ui/Button.astro";
               <span class="text-xs font-medium">Text</span>
             </button>
             <button
-              class="component-btn flex flex-col items-center justify-center p-3 bg-gray-50 border rounded-lg hover:border-primary hover:text-primary transition-all shadow-sm"
+              class="component-btn flex flex-col items-center justify-center p-3 bg-gray-50 dark:bg-slate-800 border dark:border-slate-700 rounded-lg hover:border-primary hover:text-primary dark:text-white transition-all shadow-sm"
               data-type="image"
             >
               <svg
@@ -277,7 +290,7 @@ import Button from "@/components/ui/Button.astro";
               <span class="text-xs font-medium">Image</span>
             </button>
             <button
-              class="component-btn flex flex-col items-center justify-center p-3 bg-gray-50 border rounded-lg hover:border-primary hover:text-primary transition-all shadow-sm"
+              class="component-btn flex flex-col items-center justify-center p-3 bg-gray-50 dark:bg-slate-800 border dark:border-slate-700 rounded-lg hover:border-primary hover:text-primary dark:text-white transition-all shadow-sm"
               data-type="columns"
             >
               <svg
@@ -295,7 +308,7 @@ import Button from "@/components/ui/Button.astro";
               <span class="text-xs font-medium">Columns</span>
             </button>
             <button
-              class="component-btn flex flex-col items-center justify-center p-3 bg-gray-50 border rounded-lg hover:border-primary hover:text-primary transition-all shadow-sm"
+              class="component-btn flex flex-col items-center justify-center p-3 bg-gray-50 dark:bg-slate-800 border dark:border-slate-700 rounded-lg hover:border-primary hover:text-primary dark:text-white transition-all shadow-sm"
               data-type="rows"
             >
               <svg
@@ -312,7 +325,7 @@ import Button from "@/components/ui/Button.astro";
               <span class="text-xs font-medium">Rows</span>
             </button>
             <button
-              class="component-btn flex flex-col items-center justify-center p-3 bg-gray-50 border rounded-lg hover:border-primary hover:text-primary transition-all shadow-sm"
+              class="component-btn flex flex-col items-center justify-center p-3 bg-gray-50 dark:bg-slate-800 border dark:border-slate-700 rounded-lg hover:border-primary hover:text-primary dark:text-white transition-all shadow-sm"
               data-type="button"
             >
               <svg
@@ -329,7 +342,7 @@ import Button from "@/components/ui/Button.astro";
               <span class="text-xs font-medium">Button</span>
             </button>
             <button
-              class="component-btn flex flex-col items-center justify-center p-3 bg-gray-50 border rounded-lg hover:border-primary hover:text-primary transition-all shadow-sm"
+              class="component-btn flex flex-col items-center justify-center p-3 bg-gray-50 dark:bg-slate-800 border dark:border-slate-700 rounded-lg hover:border-primary hover:text-primary dark:text-white transition-all shadow-sm"
               data-type="spacer"
             >
               <svg
@@ -346,7 +359,7 @@ import Button from "@/components/ui/Button.astro";
               <span class="text-xs font-medium">Spacer</span>
             </button>
             <button
-              class="component-btn flex flex-col items-center justify-center p-3 bg-gray-50 border rounded-lg hover:border-primary hover:text-primary transition-all shadow-sm"
+              class="component-btn flex flex-col items-center justify-center p-3 bg-gray-50 dark:bg-slate-800 border dark:border-slate-700 rounded-lg hover:border-primary hover:text-primary dark:text-white transition-all shadow-sm"
               data-type="accordion"
             >
               <svg
@@ -363,7 +376,7 @@ import Button from "@/components/ui/Button.astro";
               <span class="text-xs font-medium">Accordion</span>
             </button>
             <button
-              class="component-btn flex flex-col items-center justify-center p-3 bg-gray-50 border rounded-lg hover:border-primary hover:text-primary transition-all shadow-sm"
+              class="component-btn flex flex-col items-center justify-center p-3 bg-gray-50 dark:bg-slate-800 border dark:border-slate-700 rounded-lg hover:border-primary hover:text-primary dark:text-white transition-all shadow-sm"
               data-type="featured"
             >
               <svg
@@ -380,21 +393,43 @@ import Button from "@/components/ui/Button.astro";
               >
               <span class="text-xs font-medium">Featured</span>
             </button>
+            <button
+              class="component-btn flex flex-col items-center justify-center p-3 bg-gray-50 dark:bg-slate-800 border dark:border-slate-700 rounded-lg hover:border-primary hover:text-primary dark:text-white transition-all shadow-sm"
+              data-type="card"
+            >
+              <svg
+                class="w-6 h-6 mb-2"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+                ><path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
+                ></path></svg
+              >
+              <span class="text-xs font-medium">Card</span>
+            </button>
           </div>
         </div>
 
         <!-- Properties Section -->
         <div
-          class="border-b bg-white flex-1 flex flex-col"
+          class="border-b dark:border-slate-800 bg-white dark:bg-slate-900 flex-1 flex flex-col"
           id="properties-panel"
         >
           <div
-            class="p-4 border-b bg-gray-50 flex justify-between items-center cursor-pointer"
+            class="p-4 border-b dark:border-slate-800 bg-gray-50 dark:bg-slate-900 flex justify-between items-center cursor-pointer"
             id="properties-header"
           >
             <div>
-              <h3 class="font-semibold text-sm text-gray-900">Properties</h3>
-              <p class="text-xs text-gray-500">Select a block to edit</p>
+              <h3 class="font-semibold text-sm text-gray-900 dark:text-white">
+                Properties
+              </h3>
+              <p class="text-xs text-gray-500 dark:text-gray-400">
+                Select a block to edit
+              </p>
             </div>
             <button
               type="button"
@@ -430,7 +465,7 @@ import Button from "@/components/ui/Button.astro";
       <!-- Toggle Open Button (Visible when sidebar closed) -->
       <button
         id="sidebar-open-btn"
-        class="absolute left-0 top-4 bg-white border rounded-r-md p-2 shadow-md z-10 hidden"
+        class="absolute left-0 top-4 bg-white dark:bg-slate-800 dark:border-slate-700 border rounded-r-md p-2 shadow-md z-10 hidden"
       >
         <svg
           class="w-5 h-5 text-gray-600"
@@ -446,7 +481,10 @@ import Button from "@/components/ui/Button.astro";
       </button>
 
       <!-- Main Canvas -->
-      <div class="flex-1 bg-gray-100 overflow-y-auto p-8" id="canvas-container">
+      <div
+        class="flex-1 bg-gray-100 dark:bg-slate-950 overflow-y-auto p-8"
+        id="canvas-container"
+      >
         <div
           id="canvas"
           class="max-w-4xl mx-auto bg-white min-h-[800px] shadow-sm rounded-lg p-8 space-y-2 transition-all"
@@ -558,11 +596,24 @@ import Button from "@/components/ui/Button.astro";
 
       // --- Component Templates (Preview Only) ---
       const templates = {
-        heading: (block) => `
-        <div class="block-content">
-          <h2 class="text-3xl font-bold ${!block.data.text ? "text-gray-300" : ""}">${block.data.text || "Heading Text"}</h2>
-        </div>
-      `,
+        heading: (block) => {
+          const level = block.data.level || "h2";
+          const style = `
+            font-size: ${block.data.fontSize || "inherit"};
+            color: ${block.data.color || "inherit"};
+            background-color: ${block.data.bgColor || "transparent"};
+            font-weight: ${block.data.fontWeight || "bold"};
+            font-style: ${block.data.fontStyle || "normal"};
+            text-align: ${block.data.textAlign || "left"};
+          `;
+          return `
+            <div class="block-content">
+              <${level} class="${!block.data.text ? "text-gray-300" : ""}" style="${style}">
+                ${block.data.text || "Heading Text"}
+              </${level}>
+            </div>
+          `;
+        },
         text: (block) => `
         <div class="block-content bg-white prose max-w-none" id="editor-${block.id}">
           ${block.data.text || "<p class='text-gray-400'>Enter text...</p>"}
@@ -609,59 +660,328 @@ import Button from "@/components/ui/Button.astro";
             .join("")}
         </div>
       `,
-        featured: (block) => `
-        <div class="block-content flex flex-col items-center text-center p-4">
-          <div class="w-32 h-32 md:w-40 md:h-40 rounded-full overflow-hidden mb-4 border-4 border-gray-100 shadow-sm bg-gray-50 flex items-center justify-center">
+        featured: (block) => {
+          const isBorder =
+            block.data.borderEnabled === true ||
+            block.data.borderEnabled === "true" ||
+            String(block.data.borderEnabled) === "1";
+          const isBg =
+            block.data.backgroundEnabled === true ||
+            block.data.backgroundEnabled === "true" ||
+            String(block.data.backgroundEnabled) === "1";
+          const borderStyle = isBorder
+            ? `border:${block.data.borderWidth || 4}px ${block.data.borderStyle || "solid"} ${block.data.borderColor || "#f3f4f6"} !important;`
+            : "border:none !important;border-width:0 !important;box-shadow:none !important;outline:none !important;";
+          const finalBgStyle = isBg
+            ? `background-color:${block.data.backgroundColor || "#f9fafb"} !important;`
+            : "background-color:transparent !important;";
+
+          let borderRadius = "50%";
+          const shape = block.data.shape || "circle";
+          if (shape === "square") {
+            borderRadius = "0px";
+          } else if (shape === "rounded") {
+            borderRadius = (block.data.borderRadius || 16) + "px";
+          }
+
+          const isCardBorder =
+            block.data.cardBorderEnabled === true ||
+            block.data.cardBorderEnabled === "true";
+          const cardBorderStyle = isCardBorder
+            ? `border: ${block.data.cardBorderWidth || 1}px ${block.data.cardBorderStyle || "solid"} ${block.data.cardBorderColor || "#e5e7eb"} !important; border-radius: ${block.data.cardRadius || 0}px !important;`
+            : "";
+
+          return `
+        <div class="block-content flex flex-col items-center text-center p-4 transition-all" style="${cardBorderStyle}">
+          <div class="featured-img-container overflow-hidden mb-4 flex items-center justify-center p-0 m-0" style="width: ${block.data.imageSize || "128px"}; height: ${block.data.imageSize || "128px"}; border-radius: ${borderRadius}; ${borderStyle} ${finalBgStyle} background-clip: padding-box !important; margin: 0 0 1rem 0 !important;">
             ${
               block.data.imageUrl
-                ? `<img src="${block.data.imageUrl}" alt="${block.data.title || "Profile"}" class="w-full h-full object-cover" />`
-                : `<svg class="w-12 h-12 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>`
+                ? `<img src="${block.data.imageUrl}" alt="${block.data.title || "Profile"}" class="w-full h-full object-cover p-0 m-0 border-0" style="border:none !important;box-shadow:none !important;" />`
+                : `<svg class="w-12 h-12 text-gray-300 dark:text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>`
             }
           </div>
-          <h3 class="text-lg font-bold text-gray-900 mb-1">${block.data.title || "Name Title"}</h3>
-          <p class="text-xs text-gray-500 mb-3">${block.data.subtitle || "Description / Position"}</p>
+          <h3 class="font-bold text-gray-900 dark:text-white mb-1" style="font-size: ${block.data.titleSize || "18px"}">${block.data.title || "Name Title"}</h3>
+          <p class="text-gray-500 mb-3" style="font-size: ${block.data.subtitleSize || "12px"}">${block.data.subtitle || "Description / Position"}</p>
           <div class="flex gap-3 justify-center">
             ${(block.data.links || [])
               .map(
                 (link) => `
               <a href="${link.url || "#"}" class="p-1.5 bg-gray-100 hover:bg-gray-200 rounded text-gray-600 transition-colors">
-                 ${link.icon === "instagram" ? '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 2h10a5 5 0 015 5v10a5 5 0 01-5 5H7a5 5 0 01-5-5V7a5 5 0 015-5z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11.37A4 4 0 1112.63 8 4 4 0 0116 11.37zM17.5 6.5h.01"></path></svg>' : link.icon === "facebook" ? '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 2h-3a5 5 0 00-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 011-1h3z"></path></svg>' : '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path></svg>'}
+                 ${link.icon === "instagram" ? '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 2h10a5 5 0 015 5v10a5 5 0 01-5 5H7a5 5 0 01-5-5V7a5 5 0 01-5-5V7a5 5 0 015-5z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11.37A4 4 0 1112.63 8 4 4 0 0116 11.37zM17.5 6.5h.01"></path></svg>' : link.icon === "facebook" ? '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 2h-3a5 5 0 00-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 011-1h3z"></path></svg>' : '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path></svg>'}
               </a>
             `
               )
               .join("")}
           </div>
         </div>
-      `,
+      `;
+        },
+        card: (block) => {
+          const d = block.data;
+          let style = "";
+
+          if (d.backgroundEnabled) {
+            if (d.backgroundType === "gradient") {
+              style += `background: ${d.gradient || "linear-gradient(45deg, #3b82f6, #8b5cf6)"} !important; `;
+            } else if (d.backgroundType === "image") {
+              style += `background-image: url('${d.bgImageUrl}') !important; background-size: cover !important; background-position: center !important; `;
+            } else {
+              style += `background-color: ${d.bgColor || "#ffffff"} !important; `;
+            }
+          }
+
+          if (d.borderEnabled) {
+            style += `border: ${d.borderWidth || 1}px ${d.borderStyle || "solid"} ${d.borderColor || "#e5e7eb"} !important; `;
+          } else {
+            style += `border: none !important; `;
+          }
+
+          if (d.shadowEnabled) {
+            style += `box-shadow: ${d.shadowDistance || 0}px ${d.shadowDistance || 4}px ${d.shadowBlur || 10}px ${d.shadowSpread || 0}px ${d.shadowColor || "rgba(0,0,0,0.1)"} !important; `;
+          }
+
+          style += `border-radius: ${d.borderRadius || 0}px !important; `;
+
+          return `<div class="card-preview-inner w-full h-full min-h-[60px]" style="${style}"></div>`;
+        },
         columns: (block) => ``,
         rows: (block) => ``,
       };
 
       // --- Property Templates (Inputs) ---
       const commonProperties = (block) => `
-        <div class="pt-4 border-t mt-4">
-            <h4 class="text-xs font-bold text-gray-900 mb-2">Dimensions</h4>
+        <div class="pt-4 border-t dark:border-slate-700 mt-4">
+            <h4 class="text-xs font-bold text-gray-900 dark:text-white mb-2">Dimensions</h4>
             <div class="grid grid-cols-2 gap-2">
                 <div>
-                    <label class="text-xs font-semibold text-gray-500 mb-1 block">Width</label>
-                    <input type="text" class="w-full text-sm border rounded px-2 py-1" 
+                    <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 block">Width</label>
+                    <input type="text" class="w-full text-sm border dark:border-slate-700 rounded px-2 py-1 bg-white dark:bg-slate-800 dark:text-white" 
                         value="${block.data.width || "100%"}" onchange="updateBlockData('${block.id}', 'width', this.value)">
                 </div>
                 <div>
-                    <label class="text-xs font-semibold text-gray-500 mb-1 block">Height</label>
-                    <input type="text" class="w-full text-sm border rounded px-2 py-1" 
+                    <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 block">Height</label>
+                    <input type="text" class="w-full text-sm border dark:border-slate-700 rounded px-2 py-1 bg-white dark:bg-slate-800 dark:text-white" 
                         value="${block.data.height || "auto"}" onchange="updateBlockData('${block.id}', 'height', this.value)">
+                </div>
+            </div>
+        </div>
+        <div class="pt-4 border-t dark:border-slate-700 mt-4">
+            <h4 class="text-xs font-bold text-gray-900 dark:text-white mb-2">Padding</h4>
+            <div class="grid grid-cols-2 gap-2">
+                <div>
+                    <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 block text-[10px]">Top</label>
+                    <input type="text" class="w-full text-sm border dark:border-slate-700 rounded px-2 py-1 bg-white dark:bg-slate-800 dark:text-white" 
+                        value="${block.data.paddingTop || "0px"}" onchange="updateBlockData('${block.id}', 'paddingTop', this.value)">
+                </div>
+                <div>
+                    <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 block text-[10px]">Bottom</label>
+                    <input type="text" class="w-full text-sm border dark:border-slate-700 rounded px-2 py-1 bg-white dark:bg-slate-800 dark:text-white" 
+                        value="${block.data.paddingBottom || "0px"}" onchange="updateBlockData('${block.id}', 'paddingBottom', this.value)">
+                </div>
+                <div>
+                    <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 block text-[10px]">Left</label>
+                    <input type="text" class="w-full text-sm border dark:border-slate-700 rounded px-2 py-1 bg-white dark:bg-slate-800 dark:text-white" 
+                        value="${block.data.paddingLeft || "0px"}" onchange="updateBlockData('${block.id}', 'paddingLeft', this.value)">
+                </div>
+                <div>
+                    <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 block text-[10px]">Right</label>
+                    <input type="text" class="w-full text-sm border dark:border-slate-700 rounded px-2 py-1 bg-white dark:bg-slate-800 dark:text-white" 
+                        value="${block.data.paddingRight || "0px"}" onchange="updateBlockData('${block.id}', 'paddingRight', this.value)">
                 </div>
             </div>
         </div>
     `;
 
       const propertyTemplates = {
+        card: (block) => `
+            <div class="space-y-4">
+                <div class="border-b dark:border-slate-800 pb-2">
+                    <h4 class="text-xs font-bold text-gray-900 dark:text-white mb-3 uppercase tracking-wider">Background</h4>
+                    <div class="flex items-center gap-2 mb-3">
+                        <input type="checkbox" id="card-bg-toggle-${block.id}" 
+                            ${block.data.backgroundEnabled ? "checked" : ""} 
+                            onchange="updateBlockData('${block.id}', 'backgroundEnabled', this.checked)">
+                        <label for="card-bg-toggle-${block.id}" class="text-xs font-semibold text-gray-500">Enable Background</label>
+                    </div>
+                    
+                    <div class="${block.data.backgroundEnabled ? "" : "hidden"} space-y-3">
+                        <div>
+                            <label class="text-xs font-semibold text-gray-500 mb-1 block">Background Type</label>
+                            <select class="w-full text-sm border dark:border-slate-700 rounded px-2 py-1 bg-white dark:bg-slate-800"
+                                onchange="updateBlockData('${block.id}', 'backgroundType', this.value)">
+                                <option value="color" ${block.data.backgroundType === "color" ? "selected" : ""}>Solid Color</option>
+                                <option value="image" ${block.data.backgroundType === "image" ? "selected" : ""}>Image</option>
+                                <option value="gradient" ${block.data.backgroundType === "gradient" ? "selected" : ""}>Gradient</option>
+                            </select>
+                        </div>
+                        
+                        ${
+                          block.data.backgroundType === "image"
+                            ? `
+                            <div>
+                                <label class="text-xs font-semibold text-gray-500 mb-1 block">Background Image</label>
+                                <input type="file" accept="image/*" class="w-full text-xs" onchange="const f=this.files[0]; if(f){const r=new FileReader(); r.onload=(e)=>updateBlockData('${block.id}', 'bgImageUrl', e.target.result); r.readAsDataURL(f);}">
+                                ${block.data.bgImageUrl ? `<img src="${block.data.bgImageUrl}" class="mt-2 h-20 w-full object-cover rounded border">` : ""}
+                            </div>
+                        `
+                            : block.data.backgroundType === "gradient"
+                              ? `
+                            <div>
+                                <label class="text-xs font-semibold text-gray-500 mb-1 block">Gradient CSS</label>
+                                <textarea class="w-full text-xs border rounded p-2" placeholder="linear-gradient(...)" onchange="updateBlockData('${block.id}', 'gradient', this.value)">${block.data.gradient || ""}</textarea>
+                                <p class="text-[10px] text-gray-400">Example: linear-gradient(45deg, #3b82f6, #8b5cf6)</p>
+                            </div>
+                        `
+                              : `
+                            <div>
+                                <label class="text-xs font-semibold text-gray-500 mb-1 block">Background Color</label>
+                                <input type="color" class="w-full h-8 p-0" value="${block.data.bgColor || "#ffffff"}" onchange="updateBlockData('${block.id}', 'bgColor', this.value)">
+                            </div>
+                        `
+                        }
+                    </div>
+                </div>
+
+                <div class="border-b dark:border-slate-800 pb-2">
+                    <h4 class="text-xs font-bold text-gray-900 dark:text-white mb-3 uppercase tracking-wider">Border & Shape</h4>
+                    <div class="flex items-center gap-2 mb-3">
+                        <input type="checkbox" id="card-border-toggle-${block.id}" 
+                            ${block.data.borderEnabled ? "checked" : ""} 
+                            onchange="updateBlockData('${block.id}', 'borderEnabled', this.checked)">
+                        <label for="card-border-toggle-${block.id}" class="text-xs font-semibold text-gray-500">Enable Border</label>
+                    </div>
+                    
+                    <div class="${block.data.borderEnabled ? "" : "hidden"} space-y-3">
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="text-[10px] text-gray-400 block">Style</label>
+                                <select class="w-full text-xs border rounded px-1 py-1" onchange="updateBlockData('${block.id}', 'borderStyle', this.value)">
+                                    <option value="solid" ${block.data.borderStyle === "solid" ? "selected" : ""}>Solid</option>
+                                    <option value="dashed" ${block.data.borderStyle === "dashed" ? "selected" : ""}>Dashed</option>
+                                    <option value="dotted" ${block.data.borderStyle === "dotted" ? "selected" : ""}>Dotted</option>
+                                    <option value="double" ${block.data.borderStyle === "double" ? "selected" : ""}>Double</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="text-[10px] text-gray-400 block">Color</label>
+                                <input type="color" class="w-full h-6 p-0" value="${block.data.borderColor || "#e5e7eb"}" onchange="updateBlockData('${block.id}', 'borderColor', this.value)">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="text-[10px] text-gray-400 block">Width (<span>${block.data.borderWidth || 1}</span>px)</label>
+                            <input type="range" min="1" max="20" value="${block.data.borderWidth || 1}" class="w-full" oninput="this.previousElementSibling.querySelector('span').innerText=this.value; updateBlockData('${block.id}', 'borderWidth', this.value)">
+                        </div>
+                    </div>
+                    
+                    <div class="mt-3">
+                        <label class="text-[10px] text-gray-400 block">Corner Radius (<span>${block.data.borderRadius || 0}</span>px)</label>
+                        <input type="range" min="0" max="100" value="${block.data.borderRadius || 0}" class="w-full" oninput="this.previousElementSibling.querySelector('span').innerText=this.value; updateBlockData('${block.id}', 'borderRadius', this.value)">
+                    </div>
+                </div>
+
+                <div class="border-b dark:border-slate-800 pb-2">
+                    <h4 class="text-xs font-bold text-gray-900 dark:text-white mb-3 uppercase tracking-wider">Shadow</h4>
+                    <div class="flex items-center gap-2 mb-3">
+                        <input type="checkbox" id="card-shadow-toggle-${block.id}" 
+                            ${block.data.shadowEnabled ? "checked" : ""} 
+                            onchange="updateBlockData('${block.id}', 'shadowEnabled', this.checked)">
+                        <label for="card-shadow-toggle-${block.id}" class="text-xs font-semibold text-gray-500">Enable Shadow</label>
+                    </div>
+                    
+                    <div class="${block.data.shadowEnabled ? "" : "hidden"} space-y-3">
+                         <div class="grid grid-cols-2 gap-2">
+                             <div>
+                                <label class="text-[10px] text-gray-400 block">Blur (<span>${block.data.shadowBlur || 10}</span>px)</label>
+                                <input type="range" min="0" max="50" value="${block.data.shadowBlur || 10}" class="w-full" oninput="this.previousElementSibling.querySelector('span').innerText=this.value; updateBlockData('${block.id}', 'shadowBlur', this.value)">
+                            </div>
+                            <div>
+                                <label class="text-[10px] text-gray-400 block">Color</label>
+                                <input type="color" class="w-full h-6 p-0" value="${block.data.shadowColor || "#000000"}" onchange="updateBlockData('${block.id}', 'shadowColor', this.value)">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                             <div>
+                                <label class="text-[10px] text-gray-400 block">Distance (<span>${block.data.shadowDistance || 4}</span>px)</label>
+                                <input type="range" min="-20" max="20" value="${block.data.shadowDistance || 4}" class="w-full" oninput="this.previousElementSibling.querySelector('span').innerText=this.value; updateBlockData('${block.id}', 'shadowDistance', this.value)">
+                            </div>
+                            <div>
+                                <label class="text-[10px] text-gray-400 block">Spread (<span>${block.data.shadowSpread || 0}</span>px)</label>
+                                <input type="range" min="-20" max="20" value="${block.data.shadowSpread || 0}" class="w-full" oninput="this.previousElementSibling.querySelector('span').innerText=this.value; updateBlockData('${block.id}', 'shadowSpread', this.value)">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            ${commonProperties(block)}
+        `,
         heading: (block) => `
-            <div>
-                <label class="text-xs font-semibold text-gray-500 mb-1 block">Heading Text</label>
-                <input type="text" class="w-full text-sm border rounded px-3 py-2" 
-                    value="${block.data.text || ""}" oninput="updateBlockData('${block.id}', 'text', this.value)">
+            <div class="space-y-4">
+                <div>
+                    <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 block">Heading Text</label>
+                    <input type="text" class="w-full text-sm border dark:border-slate-700 rounded px-2 py-1 bg-white dark:bg-slate-800 dark:text-white" 
+                        value="${block.data.text || ""}" oninput="updateBlockData('${block.id}', 'text', this.value)">
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="text-xs font-semibold text-gray-500 mb-1 block">Level</label>
+                        <select class="w-full text-sm border dark:border-slate-700 rounded px-2 py-1 bg-white dark:bg-slate-800"
+                            onchange="updateBlockData('${block.id}', 'level', this.value)">
+                            <option value="h1" ${block.data.level === "h1" ? "selected" : ""}>H1</option>
+                            <option value="h2" ${(block.data.level || "h2") === "h2" ? "selected" : ""}>H2</option>
+                            <option value="h3" ${block.data.level === "h3" ? "selected" : ""}>H3</option>
+                            <option value="h4" ${block.data.level === "h4" ? "selected" : ""}>H4</option>
+                            <option value="h5" ${block.data.level === "h5" ? "selected" : ""}>H5</option>
+                            <option value="h6" ${block.data.level === "h6" ? "selected" : ""}>H6</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-xs font-semibold text-gray-500 mb-1 block">Font Size</label>
+                        <input type="text" class="w-full text-sm border dark:border-slate-700 rounded px-2 py-1 bg-white dark:bg-slate-800"
+                            placeholder="e.g. 24px, 2rem" value="${block.data.fontSize || ""}" 
+                            onchange="updateBlockData('${block.id}', 'fontSize', this.value)">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="text-xs font-semibold text-gray-500 mb-1 block">Text Color</label>
+                        <input type="color" class="w-full h-8 p-0 border dark:border-slate-700 rounded cursor-pointer"
+                            value="${block.data.color || "#000000"}" onchange="updateBlockData('${block.id}', 'color', this.value)">
+                    </div>
+                    <div>
+                        <label class="text-xs font-semibold text-gray-500 mb-1 block">Background</label>
+                        <input type="color" class="w-full h-8 p-0 border dark:border-slate-700 rounded cursor-pointer"
+                            value="${block.data.bgColor || "#ffffff"}" onchange="updateBlockData('${block.id}', 'bgColor', this.value)">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="text-xs font-semibold text-gray-500 mb-1 block">Weight</label>
+                        <select class="w-full text-sm border dark:border-slate-700 rounded px-2 py-1 bg-white dark:bg-slate-800"
+                            onchange="updateBlockData('${block.id}', 'fontWeight', this.value)">
+                            <option value="normal" ${block.data.fontWeight === "normal" ? "selected" : ""}>Normal</option>
+                            <option value="medium" ${block.data.fontWeight === "medium" ? "selected" : ""}>Medium</option>
+                            <option value="semibold" ${block.data.fontWeight === "semibold" ? "selected" : ""}>Semibold</option>
+                            <option value="bold" ${(block.data.fontWeight || "bold") === "bold" ? "selected" : ""}>Bold</option>
+                            <option value="extrabold" ${block.data.fontWeight === "extrabold" ? "selected" : ""}>Extra Bold</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-xs font-semibold text-gray-500 mb-1 block">Alignment</label>
+                        <select class="w-full text-sm border dark:border-slate-700 rounded px-2 py-1 bg-white dark:bg-slate-800"
+                            onchange="updateBlockData('${block.id}', 'textAlign', this.value)">
+                            <option value="left" ${(block.data.textAlign || "left") === "left" ? "selected" : ""}>Left</option>
+                            <option value="center" ${block.data.textAlign === "center" ? "selected" : ""}>Center</option>
+                            <option value="right" ${block.data.textAlign === "right" ? "selected" : ""}>Right</option>
+                            <option value="justify" ${block.data.textAlign === "justify" ? "selected" : ""}>Justify</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <input type="checkbox" id="heading-italic-${block.id}" 
+                        ${block.data.fontStyle === "italic" ? "checked" : ""} 
+                        onchange="updateBlockData('${block.id}', 'fontStyle', this.checked ? 'italic' : 'normal')">
+                    <label for="heading-italic-${block.id}" class="text-xs font-semibold text-gray-500">Italic</label>
+                </div>
             </div>
             ${commonProperties(block)}
         `,
@@ -674,8 +994,8 @@ import Button from "@/components/ui/Button.astro";
         image: (block) => `
             <div class="space-y-4">
                 <div>
-                    <label class="text-xs font-semibold text-gray-500 mb-1 block">Upload Image</label>
-                    <input type="file" accept="image/*" class="w-full text-sm border rounded px-3 py-2" 
+                    <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 block">Upload Image</label>
+                    <input type="file" accept="image/*" class="w-full text-sm border dark:border-slate-700 rounded px-3 py-2 bg-white dark:bg-slate-800 dark:text-white" 
                         id="image-upload-${block.id}" onchange="handleImageUpload('${block.id}', this)">
                     <p class="text-xs text-gray-400 mt-1">Upload from your computer</p>
                 </div>
@@ -688,22 +1008,22 @@ import Button from "@/components/ui/Button.astro";
                     </div>
                 </div>
                 <div>
-                    <label class="text-xs font-semibold text-gray-500 mb-1 block">Image URL</label>
-                    <input type="text" class="w-full text-sm border rounded px-3 py-2" 
+                    <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 block">Image URL</label>
+                    <input type="text" class="w-full text-sm border dark:border-slate-700 rounded px-3 py-2 bg-white dark:bg-slate-800 dark:text-white" 
                         placeholder="https://example.com/image.jpg"
                         value="${block.data.url || ""}" onchange="updateBlockData('${block.id}', 'url', this.value)">
                     <p class="text-xs text-gray-400 mt-1">Or paste an image URL</p>
                 </div>
                 <div>
-                    <label class="text-xs font-semibold text-gray-500 mb-1 block">Alt Text</label>
-                    <input type="text" class="w-full text-sm border rounded px-3 py-2" 
+                    <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 block">Alt Text</label>
+                    <input type="text" class="w-full text-sm border dark:border-slate-700 rounded px-3 py-2 bg-white dark:bg-slate-800 dark:text-white" 
                         placeholder="Describe the image"
                         value="${block.data.alt || ""}" oninput="updateBlockData('${block.id}', 'alt', this.value)">
                     <p class="text-xs text-gray-400 mt-1">For accessibility and SEO</p>
                 </div>
                 <div>
-                    <label class="text-xs font-semibold text-gray-500 mb-1 block">Image Fit</label>
-                    <select class="w-full text-sm border rounded px-3 py-2" onchange="updateBlockData('${block.id}', 'objectFit', this.value)">
+                    <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 block">Image Fit</label>
+                    <select class="w-full text-sm border dark:border-slate-700 rounded px-3 py-2 bg-white dark:bg-slate-800 dark:text-white" onchange="updateBlockData('${block.id}', 'objectFit', this.value)">
                         <option value="cover" ${(block.data.objectFit || "cover") === "cover" ? "selected" : ""}>Cover (default)</option>
                         <option value="contain" ${block.data.objectFit === "contain" ? "selected" : ""}>Contain</option>
                         <option value="fill" ${block.data.objectFit === "fill" ? "selected" : ""}>Fill</option>
@@ -728,29 +1048,29 @@ import Button from "@/components/ui/Button.astro";
         button: (block) => `
             <div class="space-y-4">
                 <div>
-                    <label class="text-xs font-semibold text-gray-500 mb-1 block">Button Text</label>
-                    <input type="text" class="w-full text-sm border rounded px-3 py-2"
+                    <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 block">Button Text</label>
+                    <input type="text" class="w-full text-sm border dark:border-slate-700 rounded px-3 py-2 bg-white dark:bg-slate-800 dark:text-white"
                         value="${block.data.text || "Click Me"}" oninput="updateBlockData('${block.id}', 'text', this.value)">
                 </div>
                 <div>
-                    <label class="text-xs font-semibold text-gray-500 mb-1 block">Button URL</label>
-                    <input type="text" class="w-full text-sm border rounded px-3 py-2" 
+                    <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 block">Button URL</label>
+                    <input type="text" class="w-full text-sm border dark:border-slate-700 rounded px-3 py-2 bg-white dark:bg-slate-800 dark:text-white" 
                         placeholder="https://..." value="${block.data.url || "#"}" onchange="updateBlockData('${block.id}', 'url', this.value)">
                 </div>
                 <div class="grid grid-cols-2 gap-2">
                     <div>
-                        <label class="text-xs font-semibold text-gray-500 mb-1 block">Background Color</label>
-                        <input type="color" class="w-full h-8 p-0 border rounded cursor-pointer"
+                        <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 block">Background Color</label>
+                        <input type="color" class="w-full h-8 p-0 border dark:border-slate-700 rounded cursor-pointer bg-white dark:bg-slate-800"
                             value="${block.data.color || "#3b82f6"}" onchange="updateBlockData('${block.id}', 'color', this.value)">
                     </div>
                     <div>
-                        <label class="text-xs font-semibold text-gray-500 mb-1 block">Text Color</label>
-                        <input type="color" class="w-full h-8 p-0 border rounded cursor-pointer"
+                        <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 block">Text Color</label>
+                        <input type="color" class="w-full h-8 p-0 border dark:border-slate-700 rounded cursor-pointer bg-white dark:bg-slate-800"
                             value="${block.data.textColor || "#ffffff"}" onchange="updateBlockData('${block.id}', 'textColor', this.value)">
                     </div>
                 </div>
                 <div>
-                    <label class="text-xs font-semibold text-gray-500 mb-1 block">Font Size (${block.data.fontSize || "16"}px)</label>
+                    <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 block">Font Size (${block.data.fontSize || "16"}px)</label>
                     <input type="range" min="12" max="32" value="${block.data.fontSize || 16}" 
                         class="w-full" oninput="updateBlockData('${block.id}', 'fontSize', this.value)">
                 </div>
@@ -760,9 +1080,9 @@ import Button from "@/components/ui/Button.astro";
         columns: (block) => `
             <div class="space-y-4">
                 <div>
-                    <label class="text-xs font-semibold text-gray-500 mb-1 block">Number of Columns</label>
+                    <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 block">Number of Columns</label>
                     <input type="number" min="1" max="6" value="${block.data.count || 2}" 
-                        class="w-full text-sm border rounded px-3 py-2"
+                        class="w-full text-sm border dark:border-slate-700 rounded px-3 py-2 bg-white dark:bg-slate-800 dark:text-white"
                         onchange="updateBlockData('${block.id}', 'count', this.value)">
                 </div>
                 <div>
@@ -792,8 +1112,8 @@ import Button from "@/components/ui/Button.astro";
                     </div>
                 </div>
                 <div>
-                    <label class="text-xs font-semibold text-gray-500 mb-1 block">Content Alignment</label>
-                    <select class="w-full text-sm border rounded px-3 py-2" onchange="updateBlockData('${block.id}', 'alignItems', this.value)">
+                    <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 block">Content Alignment</label>
+                    <select class="w-full text-sm border dark:border-slate-700 rounded px-3 py-2 bg-white dark:bg-slate-800 dark:text-white" onchange="updateBlockData('${block.id}', 'alignItems', this.value)">
                         <option value="flex-start" ${(block.data.alignItems || "flex-start") === "flex-start" ? "selected" : ""}>Top</option>
                         <option value="center" ${block.data.alignItems === "center" ? "selected" : ""}>Center</option>
                         <option value="flex-end" ${block.data.alignItems === "flex-end" ? "selected" : ""}>Bottom</option>
@@ -806,19 +1126,19 @@ import Button from "@/components/ui/Button.astro";
         rows: (block) => `
             <div class="space-y-4">
                 <div>
-                    <label class="text-xs font-semibold text-gray-500 mb-1 block">Number of Rows</label>
+                    <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 block">Number of Rows</label>
                     <input type="number" min="1" max="6" value="${block.data.count || 2}" 
-                        class="w-full text-sm border rounded px-3 py-2"
+                        class="w-full text-sm border dark:border-slate-700 rounded px-3 py-2 bg-white dark:bg-slate-800 dark:text-white"
                         onchange="updateBlockData('${block.id}', 'count', this.value)">
                 </div>
                 <div>
-                    <label class="text-xs font-semibold text-gray-500 mb-1 block">Background Color</label>
-                    <input type="color" class="w-full h-8 p-0 border rounded cursor-pointer"
+                    <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 block">Background Color</label>
+                    <input type="color" class="w-full h-8 p-0 border dark:border-slate-700 rounded cursor-pointer bg-white dark:bg-slate-800"
                         value="${block.data.bgColor || "#ffffff"}" onchange="updateBlockData('${block.id}', 'bgColor', this.value)">
                 </div>
                 <div>
-                    <label class="text-xs font-semibold text-gray-500 mb-1 block">Border Style</label>
-                    <select class="w-full text-sm border rounded px-3 py-2" onchange="updateBlockData('${block.id}', 'borderStyle', this.value)">
+                    <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 block">Border Style</label>
+                    <select class="w-full text-sm border dark:border-slate-700 rounded px-3 py-2 bg-white dark:bg-slate-800 dark:text-white" onchange="updateBlockData('${block.id}', 'borderStyle', this.value)">
                         <option value="none" ${(block.data.borderStyle || "none") === "none" ? "selected" : ""}>None</option>
                         <option value="solid" ${block.data.borderStyle === "solid" ? "selected" : ""}>Solid</option>
                         <option value="dashed" ${block.data.borderStyle === "dashed" ? "selected" : ""}>Dashed</option>
@@ -827,19 +1147,19 @@ import Button from "@/components/ui/Button.astro";
                 </div>
                 <div class="grid grid-cols-2 gap-2">
                     <div>
-                        <label class="text-xs font-semibold text-gray-500 mb-1 block">Border Width (${block.data.borderWidth || "1"}px)</label>
+                        <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 block">Border Width (${block.data.borderWidth || "1"}px)</label>
                         <input type="range" min="0" max="10" value="${block.data.borderWidth || 1}" 
                             class="w-full" oninput="updateBlockData('${block.id}', 'borderWidth', this.value)">
                     </div>
                     <div>
-                        <label class="text-xs font-semibold text-gray-500 mb-1 block">Border Color</label>
-                        <input type="color" class="w-full h-8 p-0 border rounded cursor-pointer"
+                        <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 block">Border Color</label>
+                        <input type="color" class="w-full h-8 p-0 border dark:border-slate-700 rounded cursor-pointer bg-white dark:bg-slate-800"
                             value="${block.data.borderColor || "#e5e7eb"}" onchange="updateBlockData('${block.id}', 'borderColor', this.value)">
                     </div>
                 </div>
                 <div>
-                    <label class="text-xs font-semibold text-gray-500 mb-1 block">Content Alignment</label>
-                    <select class="w-full text-sm border rounded px-3 py-2" onchange="updateBlockData('${block.id}', 'justifyContent', this.value)">
+                    <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 block">Content Alignment</label>
+                    <select class="w-full text-sm border dark:border-slate-700 rounded px-3 py-2 bg-white dark:bg-slate-800 dark:text-white" onchange="updateBlockData('${block.id}', 'justifyContent', this.value)">
                         <option value="flex-start" ${(block.data.justifyContent || "flex-start") === "flex-start" ? "selected" : ""}>Left</option>
                         <option value="center" ${block.data.justifyContent === "center" ? "selected" : ""}>Center</option>
                         <option value="flex-end" ${block.data.justifyContent === "flex-end" ? "selected" : ""}>Right</option>
@@ -857,13 +1177,13 @@ import Button from "@/components/ui/Button.astro";
                     ${(block.data.items || [])
                       .map(
                         (item, i) => `
-                        <div class="p-3 bg-gray-50 border rounded-lg space-y-2 relative group">
+                        <div class="p-3 bg-gray-50 dark:bg-slate-800 border dark:border-slate-700 rounded-lg space-y-2 relative group">
                             <button onclick="removeAccordionItem('${block.id}', ${i})" class="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity">
                                 <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                             </button>
                             <div>
                                 <label class="text-[10px] font-bold text-gray-400 uppercase">Item ${i + 1} Title</label>
-                                <input type="text" class="w-full text-sm border rounded px-2 py-1" 
+                                <input type="text" class="w-full text-sm border dark:border-slate-700 rounded px-2 py-1 bg-white dark:bg-slate-800 dark:text-white" 
                                     value="${item.title || ""}" oninput="updateAccordionItem('${block.id}', ${i}, 'title', this.value)">
                             </div>
                         </div>
@@ -880,33 +1200,152 @@ import Button from "@/components/ui/Button.astro";
         featured: (block) => `
             <div class="space-y-4">
                 <div>
-                   <label class="text-xs font-semibold text-gray-500 mb-1 block">Profile Picture</label>
-                   <input type="file" accept="image/*" class="w-full text-sm border rounded px-3 py-2" 
+                   <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 block">Profile Picture</label>
+                   <input type="file" accept="image/*" class="w-full text-sm border dark:border-slate-700 rounded px-3 py-2 bg-white dark:bg-slate-800 dark:text-white" 
                         onchange="handleFeaturedImageUpload('${block.id}', this)">
                 </div>
                 <div>
-                    <label class="text-xs font-semibold text-gray-500 mb-1 block">Full Name</label>
-                    <input type="text" class="w-full text-sm border rounded px-2 py-1" 
+                    <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 block">Full Name</label>
+                    <input type="text" class="w-full text-sm border dark:border-slate-700 rounded px-2 py-1 bg-white dark:bg-slate-800 dark:text-white" 
                         value="${block.data.title || ""}" oninput="updateBlockData('${block.id}', 'title', this.value)">
                 </div>
                 <div>
-                    <label class="text-xs font-semibold text-gray-500 mb-1 block">Description / Position</label>
-                    <textarea class="w-full text-sm border rounded px-2 py-1" rows="3"
+                    <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 block">Description / Position</label>
+                    <textarea class="w-full text-sm border dark:border-slate-700 rounded px-2 py-1 bg-white dark:bg-slate-800 dark:text-white" rows="3"
                         oninput="updateBlockData('${block.id}', 'subtitle', this.value)">${block.data.subtitle || ""}</textarea>
                 </div>
+                <div>
+                   <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 block">Image Size (<span>${parseInt(block.data.imageSize || 128)}</span>px)</label>
+                   <input type="range" min="64" max="300" value="${parseInt(block.data.imageSize || 128)}" 
+                        class="w-full" oninput="this.previousElementSibling.querySelector('span').innerText = this.value; updateBlockData('${block.id}', 'imageSize', this.value + 'px')">
+                </div>
+                <div>
+                   <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 block">Title Size (<span>${parseInt(block.data.titleSize || 18)}</span>px)</label>
+                   <input type="range" min="12" max="48" value="${parseInt(block.data.titleSize || 18)}" 
+                        class="w-full" oninput="this.previousElementSibling.querySelector('span').innerText = this.value; updateBlockData('${block.id}', 'titleSize', this.value + 'px')">
+                </div>
+                <div>
+                   <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 block">Subtitle Size (<span>${parseInt(block.data.subtitleSize || 12)}</span>px)</label>
+                   <input type="range" min="10" max="32" value="${parseInt(block.data.subtitleSize || 12)}" 
+                        class="w-full" oninput="this.previousElementSibling.querySelector('span').innerText = this.value; updateBlockData('${block.id}', 'subtitleSize', this.value + 'px')">
+                </div>
+                
+                <div class="border-t dark:border-slate-700 pt-4 pb-2">
+                    <div class="flex items-center gap-2 mb-2">
+                        <input type="checkbox" id="featured-border-${block.id}" 
+                            ${block.data.borderEnabled === true || block.data.borderEnabled === "true" ? "checked" : ""} 
+                            onchange="updateBlockData('${block.id}', 'borderEnabled', this.checked)">
+                        <label for="featured-border-${block.id}" class="text-xs font-semibold text-gray-500 dark:text-gray-400">Enable Border</label>
+                    </div>
+                    
+                    <div class="${block.data.borderEnabled === true || block.data.borderEnabled === "true" ? "" : "hidden"} space-y-3 pl-2 border-l-2 dark:border-slate-700 ml-1">
+                         <div>
+                            <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 block">Border Style</label>
+                            <select class="w-full text-sm border dark:border-slate-700 rounded px-2 py-1 bg-white dark:bg-slate-800 dark:text-white"
+                                onchange="updateBlockData('${block.id}', 'borderStyle', this.value)">
+                                <option value="solid" ${(block.data.borderStyle || "solid") === "solid" ? "selected" : ""}>Solid</option>
+                                <option value="dashed" ${block.data.borderStyle === "dashed" ? "selected" : ""}>Dashed</option>
+                                <option value="dotted" ${block.data.borderStyle === "dotted" ? "selected" : ""}>Dotted</option>
+                                <option value="double" ${block.data.borderStyle === "double" ? "selected" : ""}>Double</option>
+                            </select>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                             <div>
+                                <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 block">Border Width (<span>${block.data.borderWidth || 4}</span>px)</label>
+                                <input type="range" min="1" max="20" value="${block.data.borderWidth || 4}" 
+                                    class="w-full" oninput="this.previousElementSibling.querySelector('span').innerText = this.value; updateBlockData('${block.id}', 'borderWidth', this.value)">
+                            </div>
+                            <div>
+                                <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 block">Border Color</label>
+                                <input type="color" class="w-full h-8 p-0 border dark:border-slate-700 rounded cursor-pointer bg-white dark:bg-slate-800"
+                                    value="${block.data.borderColor || "#f3f4f6"}" onchange="updateBlockData('${block.id}', 'borderColor', this.value)">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="border-t dark:border-slate-700 pt-4 pb-2">
+                     <div>
+                        <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 block">Image Shape</label>
+                         <select class="w-full text-sm border dark:border-slate-700 rounded px-2 py-1 bg-white dark:bg-slate-800 dark:text-white"
+                             onchange="updateBlockData('${block.id}', 'shape', this.value)">
+                             <option value="circle" ${(block.data.shape || "circle") === "circle" ? "selected" : ""}>Full Rounded (Circle)</option>
+                             <option value="rounded" ${block.data.shape === "rounded" ? "selected" : ""}>Rounded</option>
+                             <option value="square" ${block.data.shape === "square" ? "selected" : ""}>Square</option>
+                         </select>
+                    </div>
+                    <div class="${block.data.shape === "rounded" ? "mt-2" : "hidden"}">
+                        <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 block">Corner Radius (<span>${block.data.borderRadius || 16}</span>px)</label>
+                        <input type="range" min="4" max="64" value="${block.data.borderRadius || 16}" 
+                            class="w-full" oninput="this.previousElementSibling.querySelector('span').innerText = this.value; updateBlockData('${block.id}', 'borderRadius', this.value)">
+                    </div>
+                </div>
+
+                <div class="border-t dark:border-slate-700 pt-4 pb-2">
+                    <div class="flex items-center gap-2 mb-2">
+                        <input type="checkbox" id="featured-card-border-${block.id}" 
+                            ${block.data.cardBorderEnabled === true || block.data.cardBorderEnabled === "true" ? "checked" : ""} 
+                            onchange="updateBlockData('${block.id}', 'cardBorderEnabled', this.checked)">
+                        <label for="featured-card-border-${block.id}" class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Enable Card Border</label>
+                    </div>
+                    
+                    <div class="${block.data.cardBorderEnabled === true || block.data.cardBorderEnabled === "true" ? "" : "hidden"} space-y-3 pl-2 border-l-2 dark:border-slate-700 ml-1">
+                         <div>
+                            <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 block">Card Border Style</label>
+                            <select class="w-full text-sm border dark:border-slate-700 rounded px-2 py-1 bg-white dark:bg-slate-800 dark:text-white"
+                                onchange="updateBlockData('${block.id}', 'cardBorderStyle', this.value)">
+                                <option value="solid" ${(block.data.cardBorderStyle || "solid") === "solid" ? "selected" : ""}>Solid</option>
+                                <option value="dashed" ${block.data.cardBorderStyle === "dashed" ? "selected" : ""}>Dashed</option>
+                                <option value="dotted" ${block.data.cardBorderStyle === "dotted" ? "selected" : ""}>Dotted</option>
+                            </select>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                             <div>
+                                <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 block">Width (<span>${block.data.cardBorderWidth || 1}</span>px)</label>
+                                <input type="range" min="1" max="10" value="${block.data.cardBorderWidth || 1}" 
+                                    class="w-full" oninput="this.previousElementSibling.querySelector('span').innerText = this.value; updateBlockData('${block.id}', 'cardBorderWidth', this.value)">
+                            </div>
+                            <div>
+                                <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 block">Color</label>
+                                <input type="color" class="w-full h-8 p-0 border dark:border-slate-700 rounded cursor-pointer bg-white dark:bg-slate-800"
+                                    value="${block.data.cardBorderColor || "#e5e7eb"}" onchange="updateBlockData('${block.id}', 'cardBorderColor', this.value)">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 block">Card Corner Radius (<span>${block.data.cardRadius || 0}</span>px)</label>
+                            <input type="range" min="0" max="40" value="${block.data.cardRadius || 0}" 
+                                class="w-full" oninput="this.previousElementSibling.querySelector('span').innerText = this.value; updateBlockData('${block.id}', 'cardRadius', this.value)">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="border-t dark:border-slate-700 pt-4 pb-2">
+                    <div class="flex items-center gap-2 mb-2">
+                        <input type="checkbox" id="featured-background-${block.id}" 
+                            ${block.data.backgroundEnabled === true || block.data.backgroundEnabled === "true" ? "checked" : ""} 
+                            onchange="updateBlockData('${block.id}', 'backgroundEnabled', this.checked)">
+                        <label for="featured-background-${block.id}" class="text-xs font-semibold text-gray-500 dark:text-gray-400">Enable Background</label>
+                    </div>
+                    <div class="${block.data.backgroundEnabled === true || block.data.backgroundEnabled === "true" ? "" : "hidden"} pl-2 border-l-2 dark:border-slate-700 ml-1">
+                        <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 block">Background Color</label>
+                        <input type="color" class="w-full h-8 p-0 border dark:border-slate-700 rounded cursor-pointer bg-white dark:bg-slate-800"
+                            value="${block.data.backgroundColor || "#f9fafb"}" onchange="updateBlockData('${block.id}', 'backgroundColor', this.value)">
+                    </div>
+                </div>
+
                 <div class="space-y-2">
-                    <label class="text-xs font-semibold text-gray-500 block">Social Links</label>
+                    <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 block">Social Links</label>
                     <div id="featured-links-${block.id}" class="space-y-2">
                         ${(block.data.links || [])
                           .map(
                             (link, i) => `
                             <div class="flex gap-2 items-center">
-                                <select class="text-xs border rounded p-1" onchange="updateFeaturedLink('${block.id}', ${i}, 'icon', this.value)">
+                                <select class="text-xs border dark:border-slate-700 rounded p-1 bg-white dark:bg-slate-800 dark:text-white" onchange="updateFeaturedLink('${block.id}', ${i}, 'icon', this.value)">
                                     <option value="instagram" ${link.icon === "instagram" ? "selected" : ""}>Instagram</option>
                                     <option value="facebook" ${link.icon === "facebook" ? "selected" : ""}>Facebook</option>
                                     <option value="link" ${link.icon === "link" ? "selected" : ""}>Website</option>
                                 </select>
-                                <input type="text" class="flex-1 text-xs border rounded p-1" placeholder="URL" 
+                                <input type="text" class="flex-1 text-xs border dark:border-slate-700 rounded p-1 bg-white dark:bg-slate-800 dark:text-white" placeholder="URL" 
                                     value="${link.url || ""}" oninput="updateFeaturedLink('${block.id}', ${i}, 'url', this.value)">
                                 <button onclick="removeFeaturedLink('${block.id}', ${i})" class="text-red-500 p-1 hover:bg-red-50 rounded">
                                     <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
@@ -932,49 +1371,57 @@ import Button from "@/components/ui/Button.astro";
         const file = input.files[0];
         if (!file) return;
 
-        // Validate file type
-        if (!file.type.startsWith("image/")) {
-          Swal.fire({
-            icon: "error",
-            title: "Invalid File",
-            text: "Please select an image file",
-          });
-          return;
-        }
-
-        // Validate file size (max 5MB)
-        if (file.size > 5 * 1024 * 1024) {
-          Swal.fire({
-            icon: "error",
-            title: "File Too Large",
-            text: "Image size must be less than 5MB",
-          });
-          return;
-        }
-
-        // Convert to base64
         const reader = new FileReader();
         reader.onload = function (e) {
           const base64 = e.target.result;
           updateBlockData(blockId, "url", base64);
-
-          // Show success message
           Swal.fire({
             icon: "success",
-            title: "Image Uploaded",
-            text: "Image has been uploaded successfully",
+            title: "Success",
+            text: "Image uploaded successfully",
             timer: 1500,
             showConfirmButton: false,
           });
         };
-        reader.onerror = function () {
+        reader.readAsDataURL(file);
+      };
+
+      window.handleFeaturedImageUpload = function (blockId, input) {
+        const file = input.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function (e) {
+          const base64 = e.target.result;
+          updateBlockData(blockId, "imageUrl", base64);
           Swal.fire({
-            icon: "error",
-            title: "Upload Failed",
-            text: "Failed to read the image file",
+            icon: "success",
+            title: "Success",
+            text: "Image uploaded successfully",
+            timer: 1500,
+            showConfirmButton: false,
           });
         };
         reader.readAsDataURL(file);
+      };
+
+      window.addFeaturedLink = function (blockId) {
+        const block = findBlock(blockId, rootBlocks);
+        if (block) {
+          if (!block.data.links) block.data.links = [];
+          block.data.links.push({ icon: "link", url: "#" });
+          render();
+          renderProperties();
+        }
+      };
+
+      window.removeFeaturedLink = function (blockId, index) {
+        const block = findBlock(blockId, rootBlocks);
+        if (block && block.data.links[index]) {
+          block.data.links.splice(index, 1);
+          render();
+          renderProperties();
+        }
       };
 
       document.querySelectorAll(".component-btn").forEach((btn) => {
@@ -988,9 +1435,9 @@ import Button from "@/components/ui/Button.astro";
         const id = Date.now().toString();
         const newBlock = { id, type, data: { width: "100%", height: "auto" } };
 
-        if (type === "columns" || type === "rows") {
-          newBlock.data.count = 2;
-          newBlock.data.slots = { 0: [], 1: [] };
+        if (type === "columns" || type === "rows" || type === "card") {
+          newBlock.data.count = type === "card" ? 1 : 2;
+          newBlock.data.slots = type === "card" ? { 0: [] } : { 0: [], 1: [] };
         }
 
         if (type === "image") {
@@ -1007,6 +1454,17 @@ import Button from "@/components/ui/Button.astro";
             title: "Retno Prayudi, Lc., M.Ag",
             subtitle: "(Founder & Dosen UIN Syarif Hidayatullah Jakarta)",
             imageUrl: "",
+            imageSize: "128px",
+            titleSize: "18px",
+            subtitleSize: "12px",
+            borderEnabled: false,
+            borderStyle: "solid",
+            borderWidth: 4,
+            borderColor: "#f3f4f6", // gray-100
+            backgroundEnabled: true,
+            backgroundColor: "#f9fafb", // gray-50
+            shape: "circle", // circle, rounded, square
+            borderRadius: 16,
             links: [
               { icon: "instagram", url: "#" },
               { icon: "facebook", url: "#" },
@@ -1033,6 +1491,110 @@ import Button from "@/components/ui/Button.astro";
           }
           render();
         }
+      }
+
+      function duplicateBlock(blockId, parentArray) {
+        const index = parentArray.findIndex((b) => b.id === blockId);
+        if (index > -1) {
+          const original = parentArray[index];
+          // Deep clone
+          const clone = JSON.parse(JSON.stringify(original));
+
+          // Recursive function to update IDs
+          const updateIds = (b) => {
+            if (!b) return;
+            b.id =
+              Date.now().toString() + Math.random().toString(36).substr(2, 5);
+            if (b.data && b.data.slots) {
+              for (let key in b.data.slots) {
+                if (Array.isArray(b.data.slots[key])) {
+                  b.data.slots[key].forEach(updateIds);
+                }
+              }
+            }
+          };
+
+          updateIds(clone);
+
+          // Insert after original
+          parentArray.splice(index + 1, 0, clone);
+
+          render();
+          selectBlock(clone.id);
+
+          Swal.fire({
+            icon: "success",
+            title: "Success",
+            text: "Block duplicated",
+            timer: 1000,
+            showConfirmButton: false,
+            toast: true,
+            position: "top-end",
+          });
+        }
+      }
+
+      let clipboard = null;
+
+      function copyBlock(blockId) {
+        const block = findBlock(blockId, rootBlocks);
+        if (block) {
+          clipboard = JSON.parse(JSON.stringify(block));
+          Swal.fire({
+            icon: "success",
+            title: "Copied",
+            text: "Block copied to clipboard",
+            timer: 1000,
+            showConfirmButton: false,
+            toast: true,
+            position: "top-end",
+          });
+          render();
+        }
+      }
+
+      function pasteBlock(targetList = activeContainer) {
+        if (!clipboard) {
+          Swal.fire({
+            icon: "info",
+            title: "No data",
+            text: "Clipboard is empty. Copy a block first.",
+            timer: 1500,
+            showConfirmButton: false,
+            toast: true,
+            position: "top-end",
+          });
+          return;
+        }
+
+        const clone = JSON.parse(JSON.stringify(clipboard));
+
+        // Recursive function to update IDs
+        const updateIds = (b) => {
+          if (!b) return;
+          b.id =
+            Date.now().toString() + Math.random().toString(36).substr(2, 5);
+          if (b.data && b.data.slots) {
+            Object.values(b.data.slots).forEach((slot) => {
+              slot.forEach(updateIds);
+            });
+          }
+        };
+
+        updateIds(clone);
+        targetList.push(clone);
+        render();
+        selectBlock(clone.id);
+
+        Swal.fire({
+          icon: "success",
+          title: "Pasted",
+          text: "Block pasted successfully",
+          timer: 1000,
+          showConfirmButton: false,
+          toast: true,
+          position: "top-end",
+        });
       }
 
       function selectBlock(id) {
@@ -1062,7 +1624,9 @@ import Button from "@/components/ui/Button.astro";
 
       // Recursive search to update data
       function findBlock(id, blocks) {
+        if (!blocks) return null;
         for (let block of blocks) {
+          if (!block) continue;
           if (block.id === id) return block;
           if (block.data.slots) {
             for (let key in block.data.slots) {
@@ -1089,7 +1653,11 @@ import Button from "@/components/ui/Button.astro";
               if (!block.data.slots[i]) block.data.slots[i] = [];
             }
             render();
-          } else if (key === "width" || key === "height") {
+          } else if (
+            key === "width" ||
+            key === "height" ||
+            key.startsWith("padding")
+          ) {
             // Update element style directly without full re-render
             const el = document.querySelector(`[data-id="${id}"]`);
             if (el) {
@@ -1099,6 +1667,10 @@ import Button from "@/components/ui/Button.astro";
           } else {
             // For other properties (text, url, color, etc), do a full render
             render();
+            // If the key affects visibility of other props, re-render the props panel too
+            if (key.includes("Enabled") || key === "shape") {
+              renderProperties();
+            }
           }
         }
       };
@@ -1137,6 +1709,7 @@ import Button from "@/components/ui/Button.astro";
         if (block && block.data.links[index]) {
           block.data.links[index][key] = value;
           render();
+          renderProperties();
         }
       };
 
@@ -1198,6 +1771,17 @@ import Button from "@/components/ui/Button.astro";
       // --- Rendering Canvas ---
 
       function render() {
+        // Update global paste button
+        const globalPaste = document.getElementById("global-paste-container");
+        if (globalPaste) {
+          globalPaste.innerHTML = clipboard
+            ? `<button onclick="pasteBlock()" class="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 text-emerald-600 border border-emerald-200 rounded-lg text-xs font-bold hover:bg-emerald-100 transition-all shadow-sm">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path></svg>
+                Paste Into Active
+              </button>`
+            : "";
+        }
+
         const container = document.getElementById("canvas");
         container.innerHTML = "";
 
@@ -1301,6 +1885,7 @@ import Button from "@/components/ui/Button.astro";
       }
 
       function initSortable(el, list) {
+        el._blockArray = list;
         new Sortable(el, {
           group: "nested",
           animation: 150,
@@ -1308,28 +1893,41 @@ import Button from "@/components/ui/Button.astro";
           swapThreshold: 0.65,
           handle: ".drag-handle",
           onEnd: function (evt) {
-            const itemEl = evt.item;
-            const newIndex = evt.newIndex;
-            const oldIndex = evt.oldIndex;
+            const fromList = evt.from._blockArray;
+            const toList = evt.to._blockArray;
 
-            if (newIndex !== oldIndex) {
-              const item = list.splice(oldIndex, 1)[0];
-              list.splice(newIndex, 0, item);
+            if (!fromList || !toList) return;
+
+            const oldIndex = evt.oldIndex;
+            const newIndex = evt.newIndex;
+
+            if (evt.from === evt.to) {
+              if (newIndex !== oldIndex) {
+                const item = fromList.splice(oldIndex, 1)[0];
+                fromList.splice(newIndex, 0, item);
+                render();
+              }
+            } else {
+              const item = fromList.splice(oldIndex, 1)[0];
+              toList.splice(newIndex, 0, item);
+              render();
             }
           },
         });
       }
 
       function renderBlockList(blocks, containerEl) {
-        if (blocks.length === 0) {
+        if (!blocks || blocks.length === 0) {
           const emptyHint = document.createElement("div");
           emptyHint.className =
             "text-center text-gray-400 text-xs py-4 border border-dashed rounded pointer-events-none";
           emptyHint.innerText = "Empty Container";
           containerEl.appendChild(emptyHint);
+          return;
         }
 
         blocks.forEach((block) => {
+          if (!block || !block.data) return;
           const blockEl = createBlockElement(block, blocks);
           containerEl.appendChild(blockEl);
         });
@@ -1345,6 +1943,10 @@ import Button from "@/components/ui/Button.astro";
 
         el.style.width = width;
         el.style.height = height;
+        el.style.paddingTop = block.data.paddingTop || "0px";
+        el.style.paddingBottom = block.data.paddingBottom || "0px";
+        el.style.paddingLeft = block.data.paddingLeft || "0px";
+        el.style.paddingRight = block.data.paddingRight || "0px";
         el.style.minHeight = "60px";
 
         el.className = `group relative border hover:border-primary/50 bg-white rounded-lg p-3 mb-3 transition-all shadow-sm flex flex-col overflow-hidden ${isSelected ? "border-primary ring-1 ring-primary" : "border-gray-200"}`;
@@ -1359,11 +1961,23 @@ import Button from "@/components/ui/Button.astro";
         // Controls
         const controls = document.createElement("div");
         controls.className =
-          "absolute -right-2 -top-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity bg-white shadow-md rounded-full p-1 border z-20";
+          "absolute -right-2 -top-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity bg-white dark:bg-slate-800 dark:border-slate-700 shadow-md rounded-full p-1 border z-20";
         controls.innerHTML = `
             <button class="p-1 hover:bg-gray-100 rounded-full text-gray-500 drag-handle cursor-move" title="Drag to Move"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8h16M4 16h16"></path></svg></button>
-            <button class="p-1 hover:bg-red-50 rounded-full text-red-500 delete-btn"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg></button>
+            <button class="p-1 hover:bg-emerald-50 rounded-full text-emerald-500 copy-btn" title="Copy Block"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2"></path></svg></button>
+            <button class="p-1 hover:bg-blue-50 rounded-full text-blue-500 duplicate-btn" title="Duplicate Block"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg></button>
+            <button class="p-1 hover:bg-red-50 rounded-full text-red-500 delete-btn" title="Delete Block"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg></button>
         `;
+
+        controls.querySelector(".copy-btn").onclick = (e) => {
+          e.stopPropagation();
+          copyBlock(block.id);
+        };
+
+        controls.querySelector(".duplicate-btn").onclick = (e) => {
+          e.stopPropagation();
+          duplicateBlock(block.id, parentArray);
+        };
 
         controls.querySelector(".delete-btn").onclick = (e) => {
           e.stopPropagation();
@@ -1387,7 +2001,7 @@ import Button from "@/components/ui/Button.astro";
 
         const resizeHandleBR = document.createElement("div");
         resizeHandleBR.className =
-          "absolute bottom-0 right-0 w-4 h-4 cursor-nwse-resize z-40 bg-white border border-primary rounded-ss-md shadow-sm opacity-0 group-hover:opacity-100 transition-opacity";
+          "absolute bottom-0 right-0 w-4 h-4 cursor-nwse-resize z-40 bg-white dark:bg-slate-800 border border-primary rounded-ss-md shadow-sm opacity-0 group-hover:opacity-100 transition-opacity";
         resizeHandleBR.dataset.edge = "bottom-right";
         el.appendChild(resizeHandleBR);
 
@@ -1431,16 +2045,39 @@ import Button from "@/components/ui/Button.astro";
         });
 
         // Content
-        if (block.type === "columns" || block.type === "rows") {
-          const count = parseInt(block.data.count) || 2;
+        if (
+          block.type === "columns" ||
+          block.type === "rows" ||
+          block.type === "card"
+        ) {
+          const count = parseInt(block.data.count) || 1;
 
           // Header
           const header = document.createElement("div");
           header.className =
-            "mb-2 flex items-center gap-2 bg-gray-50 p-2 rounded pointer-events-none";
+            "mb-2 flex items-center gap-2 bg-gray-50 dark:bg-slate-800 p-2 rounded";
           header.innerHTML = `
-                <span class="text-xs font-bold uppercase text-gray-500">${block.type}</span>
+                <span class="text-xs font-bold uppercase text-gray-500 dark:text-gray-400">${block.type}</span>
+                ${
+                  clipboard
+                    ? `
+                    <button class="text-[10px] bg-emerald-500 text-white px-2 py-0.5 rounded hover:bg-emerald-600 font-bold transition-all flex items-center gap-1 paste-btn shadow-sm ml-auto">
+                        <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path>
+                        </svg>
+                        Paste
+                    </button>`
+                    : ""
+                }
             `;
+
+          if (clipboard) {
+            header.querySelector(".paste-btn").onclick = (e) => {
+              e.stopPropagation();
+              pasteBlock(block.data.slots[0]);
+            };
+          }
+
           el.appendChild(header);
 
           // Container
@@ -1466,11 +2103,45 @@ import Button from "@/components/ui/Button.astro";
             if (block.data.alignItems) {
               containerDiv.style.alignItems = block.data.alignItems;
             }
-          } else {
+          } else if (block.type === "rows") {
             containerDiv.className = "flex flex-col gap-4 h-full";
             if (block.data.justifyContent) {
               containerDiv.style.justifyContent = block.data.justifyContent;
             }
+          } else if (block.type === "card") {
+            containerDiv.className = "flex flex-col h-full";
+            // Background
+            if (block.data.backgroundEnabled) {
+              if (block.data.backgroundType === "gradient") {
+                containerDiv.style.background =
+                  block.data.gradient ||
+                  "linear-gradient(45deg, #3b82f6, #8b5cf6)";
+              } else if (block.data.backgroundType === "image") {
+                containerDiv.style.backgroundImage = `url('${block.data.bgImageUrl}')`;
+                containerDiv.style.backgroundSize = "cover";
+                containerDiv.style.backgroundPosition = "center";
+              } else {
+                containerDiv.style.backgroundColor =
+                  block.data.bgColor || "#ffffff";
+              }
+            }
+            // Border
+            if (block.data.borderEnabled) {
+              containerDiv.style.borderStyle =
+                block.data.borderStyle || "solid";
+              containerDiv.style.borderWidth =
+                (block.data.borderWidth || 1) + "px";
+              containerDiv.style.borderColor =
+                block.data.borderColor || "#e5e7eb";
+            } else {
+              containerDiv.style.border = "none";
+            }
+            // Shadow
+            if (block.data.shadowEnabled) {
+              containerDiv.style.boxShadow = `${block.data.shadowDistance || 0}px ${block.data.shadowDistance || 4}px ${block.data.shadowBlur || 10}px ${block.data.shadowSpread || 0}px ${block.data.shadowColor || "rgba(0,0,0,0.1)"}`;
+            }
+            // Radius
+            containerDiv.style.borderRadius = `${block.data.borderRadius || 0}px`;
           }
 
           // Slots
@@ -1488,10 +2159,33 @@ import Button from "@/components/ui/Button.astro";
             };
 
             const label = document.createElement("div");
-            label.className =
-              "text-[10px] text-gray-400 mb-2 uppercase font-semibold pointer-events-none";
-            label.innerText =
-              block.type === "columns" ? `Col ${i + 1}` : `Row ${i + 1}`;
+            label.className = "flex justify-between items-center mb-2";
+            label.innerHTML = `
+                <span class="text-[10px] text-gray-400 uppercase font-semibold pointer-events-none">
+                    ${block.type === "columns" ? `Col ${i + 1}` : block.type === "rows" ? `Row ${i + 1}` : `Card Content`}
+                </span>
+                ${
+                  clipboard
+                    ? `
+                    <button class="text-[9px] bg-emerald-500 text-white px-1.5 py-0.5 rounded hover:bg-emerald-600 font-bold transition-all flex items-center gap-0.5 paste-slot-btn shadow-xs">
+                        <svg class="w-2 h-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path>
+                        </svg>
+                        Paste
+                    </button>`
+                    : ""
+                }
+            `;
+
+            if (clipboard) {
+              const pasteBtn = label.querySelector(".paste-slot-btn");
+              if (pasteBtn) {
+                pasteBtn.onclick = (e) => {
+                  e.stopPropagation();
+                  pasteBlock(slotArray);
+                };
+              }
+            }
             slotEl.appendChild(label);
 
             renderBlockList(slotArray, slotEl);

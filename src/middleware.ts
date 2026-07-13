@@ -6,7 +6,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   const path = url.pathname;
 
   // Helper function to set user from session
-  const setUserFromSession = async (session) => {
+  const setUserFromSession = async (session: any) => {
     if (session?.value) {
       try {
         const userData = JSON.parse(session.value);
@@ -26,10 +26,10 @@ export const onRequest = defineMiddleware(async (context, next) => {
         if (userData.id) {
           try {
             const permissions = await getUserPermissionsByModule(userData.id);
-            context.locals.permissions = permissions;
+            (context.locals as any).permissions = permissions;
           } catch (e) {
             console.error("Failed to load permissions:", e);
-            context.locals.permissions = {};
+            (context.locals as any).permissions = {};
           }
         }
 
@@ -70,6 +70,33 @@ export const onRequest = defineMiddleware(async (context, next) => {
     const session = cookies.get("admin_session");
     await setUserFromSession(session);
     // Don't redirect, let the API handle unauthorized responses
+  }
+
+  // 1. Maintenance Mode Check
+  const isPublicPage =
+    !path.startsWith("/admin") &&
+    !path.startsWith("/api") &&
+    path !== "/maintenance";
+
+  if (isPublicPage) {
+    try {
+      const { getDB } = await import("@/lib/db");
+      const pool = await getDB();
+      if (pool) {
+        const [rows]: any = await pool.query(
+          "SELECT value FROM settings WHERE key_name = 'maintenance_mode'"
+        );
+        if (rows && rows.length > 0 && rows[0].value === "on") {
+          // Check if user is logged in as admin to bypass maintenance
+          const adminSession = cookies.get("admin_session");
+          if (!adminSession?.value) {
+            return redirect("/maintenance");
+          }
+        }
+      }
+    } catch (e) {
+      console.error("Maintenance check error:", e);
+    }
   }
 
   return next();

@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import { uploadFileToMinio } from "@/lib/minio-utils";
 
 export const POST = async ({ request }) => {
   try {
@@ -58,19 +59,34 @@ export const POST = async ({ request }) => {
       fs.mkdirSync(uploadsDir, { recursive: true });
     }
 
-    // Generate unique filename
+    // Generate unique base filename
     const timestamp = Date.now();
-    const extension = path.extname(file.name);
-    const filename = `logo-${timestamp}${extension}`;
-    const filepath = path.join(uploadsDir, filename);
+    let filename = `logo-${timestamp}${path.extname(file.name)}`;
+    let buffer = Buffer.from(await file.arrayBuffer());
 
-    // Convert file to buffer and save
-    const arrayBuffer = await file.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
-    fs.writeFileSync(filepath, buffer);
+    // Process image if it is an image type
+    const { isImage, processImage } = await import("@/lib/image-utils");
+    if (isImage(file.type)) {
+      try {
+        const processed = await processImage(buffer);
+        buffer = processed.buffer;
+        filename = `logo-${timestamp}${processed.extension}`;
+      } catch (err) {
+        console.error("Image processing error:", err);
+      }
+    }
 
-    // Return the public URL
-    const publicUrl = `/uploads/settings/${filename}`;
+    let publicUrl = "";
+
+    try {
+      await uploadFileToMinio(buffer, `settings/${filename}`, file.type);
+      publicUrl = `/media/settings/${filename}`;
+    } catch (minioErr) {
+      console.error("Minio upload failed, falling back to local:", minioErr);
+      const filepath = path.join(uploadsDir, filename);
+      fs.writeFileSync(filepath, buffer);
+      publicUrl = `/uploads/settings/${filename}`;
+    }
 
     return new Response(
       JSON.stringify({

@@ -32,6 +32,54 @@ if (pool) {
     </CardHeader>
     <CardContent>
       <form id="settings-form" class="space-y-4">
+        <!-- Maintenance Mode -->
+        <div
+          class="p-4 bg-orange-50 border border-orange-200 rounded-lg mb-6 group transition-all hover:shadow-md"
+        >
+          <div class="flex items-center justify-between">
+            <div class="space-y-1">
+              <Label class="text-orange-800 font-bold flex items-center gap-2">
+                <svg
+                  class="w-5 h-5"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+                  ></path>
+                </svg>
+                Maintenance Mode
+              </Label>
+              <p class="text-xs text-orange-700">
+                Jika diaktifkan, pengunjung akan melihat halaman "Perbaikan"
+                kecuali Admin.
+              </p>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input
+                type="checkbox"
+                id="maintenance_toggle"
+                class="sr-only peer"
+                checked={settings.maintenance_mode === "on"}
+              />
+              <div
+                class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-orange-300 dark:peer-focus:ring-orange-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-orange-600"
+              >
+              </div>
+            </label>
+            <input
+              type="hidden"
+              name="maintenance_mode"
+              id="maintenance_mode"
+              value={settings.maintenance_mode || "off"}
+            />
+          </div>
+        </div>
+
         <!-- Site Title -->
         <div class="space-y-2">
           <Label htmlFor="site_title">Site Title</Label>
@@ -124,6 +172,77 @@ if (pool) {
           </p>
         </div>
 
+        <!-- Homepage Section Labels -->
+        <div class="space-y-4 pt-4 border-t">
+          <Label class="text-lg font-semibold">Homepage Section Labels</Label>
+
+          <!-- Video Section -->
+          <div class="space-y-2">
+            <Label htmlFor="video_tausiyah_label">Video Section Label</Label>
+            <Input
+              id="video_tausiyah_label"
+              name="video_tausiyah_label"
+              placeholder="Video Tausiyah"
+              value={settings.video_tausiyah_label || "Video Tausiyah"}
+            />
+          </div>
+
+          <!-- Popular News Section -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+            <div class="space-y-2">
+              <Label htmlFor="popular_articles_label"
+                >Popular Section Label</Label
+              >
+              <Input
+                id="popular_articles_label"
+                name="popular_articles_label"
+                placeholder="Berita Populer"
+                value={settings.popular_articles_label || "Berita Populer"}
+              />
+            </div>
+            <div class="space-y-2">
+              <Label htmlFor="popular_articles_count">Number of Articles</Label>
+              <Input
+                id="popular_articles_count"
+                name="popular_articles_count"
+                type="number"
+                min="1"
+                max="12"
+                value={settings.popular_articles_count || "3"}
+              />
+            </div>
+          </div>
+
+          <!-- Latest Articles Section -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+            <div class="space-y-2">
+              <Label htmlFor="latest_articles_label"
+                >Latest Articles Label</Label
+              >
+              <Input
+                id="latest_articles_label"
+                name="latest_articles_label"
+                placeholder="Artikel Terbaru"
+                value={settings.latest_articles_label || "Artikel Terbaru"}
+              />
+            </div>
+            <div class="space-y-2">
+              <Label htmlFor="latest_articles_count">Number of Articles</Label>
+              <Input
+                id="latest_articles_count"
+                name="latest_articles_count"
+                type="number"
+                min="1"
+                max="20"
+                value={settings.latest_articles_count || "10"}
+              />
+            </div>
+          </div>
+          <p class="text-xs text-muted-foreground">
+            Change titles and display counts for sections on the homepage.
+          </p>
+        </div>
+
         <!-- Social Media Section -->
         <div class="space-y-4 pt-4 border-t">
           <div class="flex items-center justify-between">
@@ -144,6 +263,47 @@ if (pool) {
             name="social_media"
             value={settings.social_media || "[]"}
           />
+        </div>
+
+        <!-- Gemini AI Section -->
+        <div class="space-y-4 pt-4 border-t">
+          <div class="flex items-center gap-2">
+            <Label class="text-lg font-semibold">Gemini AI Configuration</Label>
+            <span
+              class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100"
+            >
+              New
+            </span>
+          </div>
+          <p class="text-sm text-muted-foreground">
+            Configure Google Gemini AI to enable smart SEO suggestions for
+            articles and pages.
+          </p>
+
+          <div class="space-y-2">
+            <Label htmlFor="gemini_api_key">Gemini API Key</Label>
+            <div class="flex gap-2">
+              <Input
+                id="gemini_api_key"
+                name="gemini_api_key"
+                type="password"
+                placeholder="Enter your Google AI Studio API Key"
+                value={settings.gemini_api_key || ""}
+                class="flex-1"
+              />
+              <Button type="button" variant="outline" id="toggle-api-key">
+                Show
+              </Button>
+            </div>
+            <p class="text-[11px] text-muted-foreground">
+              Dapatkan API Key gratis di <a
+                href="https://aistudio.google.com/"
+                target="_blank"
+                class="text-primary hover:underline font-medium"
+                >Google AI Studio</a
+              >. Saran AI akan menggunakan fallback jika key kosong.
+            </p>
+          </div>
         </div>
 
         <!-- Contact Information Section -->
@@ -195,14 +355,39 @@ if (pool) {
   <script>
     const form = document.getElementById("settings-form") as HTMLFormElement;
     const socialMediaContainer = document.getElementById(
-      "social-media-container"
+      "social-media-container",
     ) as HTMLElement;
     const socialMediaInput = document.getElementById(
-      "social_media"
+      "social_media",
     ) as HTMLInputElement;
     const addSocialBtn = document.getElementById(
-      "add-social"
+      "add-social",
     ) as HTMLButtonElement;
+    const maintenanceToggle = document.getElementById(
+      "maintenance_toggle",
+    ) as HTMLInputElement;
+    const maintenanceInput = document.getElementById(
+      "maintenance_mode",
+    ) as HTMLInputElement;
+
+    if (maintenanceToggle && maintenanceInput) {
+      maintenanceToggle.addEventListener("change", (e) => {
+        const target = e.target as HTMLInputElement;
+        maintenanceInput.value = target.checked ? "on" : "off";
+      });
+    }
+
+    const toggleApiKeyBtn = document.getElementById("toggle-api-key");
+    const apiKeyInput = document.getElementById(
+      "gemini_api_key",
+    ) as HTMLInputElement;
+    if (toggleApiKeyBtn && apiKeyInput) {
+      toggleApiKeyBtn.addEventListener("click", () => {
+        const isPassword = apiKeyInput.type === "password";
+        apiKeyInput.type = isPassword ? "text" : "password";
+        toggleApiKeyBtn.textContent = isPassword ? "Hide" : "Show";
+      });
+    }
 
     // Social media data
     let socialMediaData: Array<{ name: string; url: string; icon: string }> =
@@ -217,10 +402,10 @@ if (pool) {
 
     // Color picker functionality
     const colorPicker = document.getElementById(
-      "primary_color_picker"
+      "primary_color_picker",
     ) as HTMLInputElement;
     const colorInput = document.getElementById(
-      "primary_color"
+      "primary_color",
     ) as HTMLInputElement;
 
     // Helper functions for color conversion
@@ -305,17 +490,17 @@ if (pool) {
 
     // Logo upload functionality
     const logoUpload = document.getElementById(
-      "logo_upload"
+      "logo_upload",
     ) as HTMLInputElement;
     const logoPreview = document.getElementById("logo-preview") as HTMLElement;
     const logoPreviewImg = document.getElementById(
-      "logo-preview-img"
+      "logo-preview-img",
     ) as HTMLImageElement;
     const logoUrlInput = document.getElementById(
-      "logo_url"
+      "logo_url",
     ) as HTMLInputElement;
     const clearLogoBtn = document.getElementById(
-      "clear-logo"
+      "clear-logo",
     ) as HTMLButtonElement;
 
     if (logoUpload) {

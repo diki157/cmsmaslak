@@ -64,6 +64,12 @@ export async function POST({ request }) {
     });
   } catch (error) {
     console.error("POST Role Error:", error);
+    if (error.code === 'ER_DUP_ENTRY') {
+      return new Response(
+        JSON.stringify({ error: "Role slug sudah digunakan. Silakan gunakan nama lain." }),
+        { status: 400, headers: { "Content-Type": "application/json" } }
+      );
+    }
     return new Response(JSON.stringify({ error: error.message }), {
       status: 500,
       headers: { "Content-Type": "application/json" },
@@ -106,6 +112,12 @@ export async function PUT({ request }) {
     });
   } catch (error) {
     console.error("PUT Role Error:", error);
+    if (error.code === 'ER_DUP_ENTRY') {
+      return new Response(
+        JSON.stringify({ error: "Role slug sudah digunakan. Silakan gunakan nama lain." }),
+        { status: 400, headers: { "Content-Type": "application/json" } }
+      );
+    }
     return new Response(JSON.stringify({ error: error.message }), {
       status: 500,
       headers: { "Content-Type": "application/json" },

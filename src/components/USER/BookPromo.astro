@@ -15,6 +15,11 @@ if (pool) {
       ORDER BY created_at DESC
     `);
     ads = rows;
+
+    const [adsenseRows]: any = await pool.query(`
+      SELECT * FROM adsense WHERE status = 'active' AND position = 'sidebar' ORDER BY created_at DESC
+    `);
+    var adsenseItems = adsenseRows;
   } catch (e) {
     console.error("Error loading ads:", e);
   }
@@ -106,6 +111,15 @@ if (pool) {
     <!-- Dot Indicators -->
     <div id="sidebar-slider-dots" class="flex justify-center gap-2 mt-4"></div>
   </div>
+
+  {/* AdSense Ads in Sidebar */}
+  {
+    adsenseItems?.map((ad: any) => (
+      <div class="adsense-sidebar-container my-4 w-full flex justify-center overflow-hidden">
+        <Fragment set:html={ad.script} />
+      </div>
+    ))
+  }
 </div>
 
 <script is:inline>

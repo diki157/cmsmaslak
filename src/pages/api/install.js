@@ -44,7 +44,7 @@ export const POST = async ({ request }) => {
                 password VARCHAR(255) NOT NULL,
                 fullname VARCHAR(255),
                 role VARCHAR(50) DEFAULT 'admin',
-                photo TEXT,
+                photo LONGTEXT,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
             )
@@ -112,9 +112,10 @@ export const POST = async ({ request }) => {
                 id INT AUTO_INCREMENT PRIMARY KEY,
                 name VARCHAR(255) NOT NULL,
                 email VARCHAR(255) UNIQUE,
-                photo TEXT,
-                bio TEXT,
+                photo LONGTEXT,
+                bio LONGTEXT,
                 social_links TEXT,
+                status VARCHAR(20) DEFAULT 'active',
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
             )
@@ -219,6 +220,56 @@ export const POST = async ({ request }) => {
             )
         `);
 
+    // Endorsements Table
+    await pool.query(`
+            CREATE TABLE IF NOT EXISTS endorsements (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                name VARCHAR(255) NOT NULL,
+                image LONGTEXT,
+                link TEXT,
+                position VARCHAR(50) DEFAULT 'sidebar',
+                show_home BOOLEAN DEFAULT FALSE,
+                show_page BOOLEAN DEFAULT FALSE,
+                show_article BOOLEAN DEFAULT FALSE,
+                status VARCHAR(20) DEFAULT 'active',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+            )
+        `);
+
+    // Adsense Table
+    await pool.query(`
+            CREATE TABLE IF NOT EXISTS adsense (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                name VARCHAR(255) NOT NULL,
+                position VARCHAR(50),
+                script TEXT,
+                status VARCHAR(20) DEFAULT 'active',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+            )
+        `);
+
+    // Carousels Table
+    await pool.query(`
+            CREATE TABLE IF NOT EXISTS carousels (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                title VARCHAR(255) NOT NULL,
+                image LONGTEXT,
+                description TEXT,
+                badges VARCHAR(255),
+                buttons LONGTEXT,
+                primary_button_text VARCHAR(100),
+                primary_button_link VARCHAR(255),
+                secondary_button_text VARCHAR(100),
+                secondary_button_link VARCHAR(255),
+                bottom_text VARCHAR(255),
+                status VARCHAR(20) DEFAULT 'active',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+            )
+        `);
+
     // 5. Seed Roles & Admin User
     const saltRounds = 10;
     const hashedPassword = await bcrypt.hash(admin_password, saltRounds);
@@ -229,6 +280,27 @@ export const POST = async ({ request }) => {
         ('Administrator', 'admin', 'Full access', 1),
         ('Editor', 'editor', 'Can manage content', 2),
         ('Author', 'author', 'Can manage own content', 3)
+    `);
+
+    // Seed Permissions for Backup (Admin will have super access anyway by role 'admin', but for visibility in Roles UI)
+    await pool.query(`
+        INSERT IGNORE INTO permissions (name, module, action, description) VALUES 
+        ('backup.read', 'backup', 'read', 'View Backup & Restore'),
+        ('backup.create', 'backup', 'create', 'Create Backup'),
+        ('backup.update', 'backup', 'update', 'Edit Backup Settings'),
+        ('backup.delete', 'backup', 'delete', 'Run Restore Operations')
+    `);
+
+    // Seed Default Settings
+    await pool.query(`
+        INSERT IGNORE INTO settings (key_name, value) VALUES 
+        ('site_title', 'CMS Maslak'),
+        ('video_tausiyah_label', 'Video Tausiyah'),
+        ('popular_articles_label', 'Berita Populer'),
+        ('popular_articles_count', '3'),
+        ('latest_articles_label', 'Artikel Terbaru'),
+        ('latest_articles_count', '10'),
+        ('maintenance_mode', 'off')
     `);
 
     // Check if admin exists

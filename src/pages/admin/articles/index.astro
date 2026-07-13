@@ -415,18 +415,51 @@ if (totalPages >= 1) {
                       {article.category_name || "-"}
                     </td>
                     <td class="p-4 align-middle">
-                      <span
-                        class={`px-2 py-1 rounded-full text-xs font-semibold capitalize ${
-                          article.status === "published"
-                            ? "bg-green-100 text-green-800 border border-green-200 dark:bg-green-800 dark:text-green-100 dark:border-green-700"
-                            : "bg-gray-100 text-gray-800 border border-gray-200 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600"
-                        }`}
-                      >
-                        {article.status}
-                      </span>
+                      {() => {
+                        const isScheduled =
+                          article.scheduled_publish &&
+                          new Date(article.scheduled_publish) > new Date();
+                        const statusLabel = isScheduled
+                          ? "Scheduled"
+                          : article.status;
+
+                        let badgeClass = "";
+                        if (isScheduled) {
+                          badgeClass =
+                            "bg-blue-100 text-blue-800 border border-blue-200 dark:bg-blue-800 dark:text-blue-100 dark:border-blue-700";
+                        } else if (article.status === "published") {
+                          badgeClass =
+                            "bg-green-100 text-green-800 border border-green-200 dark:bg-green-800 dark:text-green-100 dark:border-green-700";
+                        } else {
+                          badgeClass =
+                            "bg-gray-100 text-gray-800 border border-gray-200 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600";
+                        }
+
+                        return (
+                          <span
+                            class={`px-2 py-1 rounded-full text-xs font-semibold capitalize ${badgeClass}`}
+                          >
+                            {statusLabel}
+                          </span>
+                        );
+                      }}
                     </td>
                     <td class="p-4 align-middle">
-                      {new Date(article.created_at).toLocaleDateString()}
+                      {article.scheduled_publish &&
+                      new Date(article.scheduled_publish) > new Date() ? (
+                        <div class="flex flex-col">
+                          <span class="text-xs text-muted-foreground">
+                            Will publish:
+                          </span>
+                          <span>
+                            {new Date(
+                              article.scheduled_publish,
+                            ).toLocaleString()}
+                          </span>
+                        </div>
+                      ) : (
+                        new Date(article.created_at).toLocaleDateString()
+                      )}
                     </td>
                     <td class="p-4 align-middle text-center">
                       <span
@@ -581,6 +614,8 @@ if (totalPages >= 1) {
   </div>
 
   <script>
+    import Swal from "sweetalert2";
+
     // Individual delete functionality
     document.querySelectorAll(".delete-btn").forEach((btn) => {
       btn.addEventListener("click", async (e) => {
@@ -621,7 +656,7 @@ if (totalPages >= 1) {
     // Update selected count and button visibility
     function updateSelectedCount() {
       const checkedBoxes = document.querySelectorAll(
-        ".article-checkbox:checked"
+        ".article-checkbox:checked",
       );
       const count = checkedBoxes.length;
       selectedCountSpan.textContent = count;
@@ -646,10 +681,10 @@ if (totalPages >= 1) {
       checkbox.addEventListener("change", () => {
         // Update select all checkbox state
         const allChecked = Array.from(articleCheckboxes).every(
-          (cb) => cb.checked
+          (cb) => cb.checked,
         );
         const someChecked = Array.from(articleCheckboxes).some(
-          (cb) => cb.checked
+          (cb) => cb.checked,
         );
 
         selectAllCheckbox.checked = allChecked;
@@ -662,7 +697,7 @@ if (totalPages >= 1) {
     // Delete selected articles
     deleteSelectedBtn.addEventListener("click", async () => {
       const checkedBoxes = document.querySelectorAll(
-        ".article-checkbox:checked"
+        ".article-checkbox:checked",
       );
       const ids = Array.from(checkedBoxes).map((cb) => cb.dataset.id);
 
@@ -696,14 +731,14 @@ if (totalPages >= 1) {
             const data = await res.json();
             window.showToast(
               "success",
-              `Successfully deleted ${data.deletedCount} article(s)`
+              `Successfully deleted ${data.deletedCount} article(s)`,
             );
             setTimeout(() => window.location.reload(), 1000);
           } else {
             const error = await res.json();
             window.showToast(
               "error",
-              error.message || "Error deleting articles"
+              error.message || "Error deleting articles",
             );
           }
         } catch (err) {

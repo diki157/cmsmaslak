@@ -25,6 +25,17 @@ function loadConfigFromFile() {
 }
 
 export async function getDB() {
+  // Check if configuration files actually exist right now
+  const envPath = path.resolve(process.cwd(), ".env");
+  const configPath = path.resolve(process.cwd(), "config.json");
+  
+  if (!fs.existsSync(envPath) && !fs.existsSync(configPath)) {
+    // If both files are gone, reset the connection pool and force install
+    pool = null;
+    dbConfig = null;
+    return null;
+  }
+
   if (pool) return pool;
 
   // Priority 1: Use environment variables

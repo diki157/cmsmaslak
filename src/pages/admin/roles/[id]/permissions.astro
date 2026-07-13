@@ -17,17 +17,50 @@ let seedError = null;
 
 if (pool && id) {
   try {
-    // Ensure scripts permissions exist (Auto-seed)
+    // Ensure permissions exist for all modules (Auto-seed)
+    const modules = [
+      "articles",
+      "categories",
+      "tags",
+      "authors",
+      "pages",
+      "gallery",
+      "videos",
+      "products",
+      "adsense",
+      "users",
+      "roles",
+      "menus",
+      "settings",
+      "scripts",
+      "backup",
+    ];
+
     try {
-      const [existingScriptPerms] = await pool.query(
-        "SELECT id FROM permissions WHERE module = 'scripts' LIMIT 1"
-      );
-      if (existingScriptPerms.length === 0) {
-        await pool.query(
-          "INSERT INTO permissions (name, module, action, description) VALUES ('scripts.read', 'scripts', 'read', 'View Scripts'), ('scripts.create', 'scripts', 'create', 'Add Scripts'), ('scripts.update', 'scripts', 'update', 'Edit Scripts'), ('scripts.delete', 'scripts', 'delete', 'Delete Scripts')"
+      for (const module of modules) {
+        const [existing] = await pool.query(
+          "SELECT id FROM permissions WHERE module = ? LIMIT 1",
+          [module]
         );
+
+        if (existing.length === 0) {
+          const values = [
+            [`${module}.read`, module, "read", `View ${module}`],
+            [`${module}.create`, module, "create", `Create ${module}`],
+            [`${module}.update`, module, "update", `Edit ${module}`],
+            [`${module}.delete`, module, "delete", `Delete ${module}`],
+          ];
+
+          const flatValues = values.flat();
+          const placeholders = values.map(() => "(?, ?, ?, ?)").join(", ");
+
+          await pool.query(
+            `INSERT INTO permissions (name, module, action, description) VALUES ${placeholders}`,
+            flatValues
+          );
+        }
       }
-    } catch (seedErr) {
+    } catch (seedErr: any) {
       console.error("Auto-seed error:", seedErr);
       seedError = seedErr.message;
     }
@@ -55,30 +88,33 @@ if (pool && id) {
     permissions = permRows;
 
     // Get assigned permissions for this role
-    const [assignedRows] = await pool.query(
+    const [assignedRows]: any = await pool.query(
       `
       SELECT permission_id FROM role_permissions WHERE role_id = ?
     `,
       [id]
     );
-    assigned_permissions = assignedRows.map((r) => r.permission_id);
+    assigned_permissions = assignedRows.map((r: any) => r.permission_id);
   } catch (e) {
     console.error("Permissions fetch error:", e);
   }
 }
 
 // Group permissions by module
-const groupedPermissions = permissions.reduce((acc, perm) => {
-  if (!acc[perm.module]) {
-    acc[perm.module] = [];
-  }
-  acc[perm.module].push(perm);
-  return acc;
-}, {});
+const groupedPermissions: Record<string, any[]> = permissions.reduce(
+  (acc: any, perm: any) => {
+    if (!acc[perm.module]) {
+      acc[perm.module] = [];
+    }
+    acc[perm.module].push(perm);
+    return acc;
+  },
+  {}
+);
 
 // Get module display name
-const getModuleName = (module) => {
-  const names = {
+const getModuleName = (module: string) => {
+  const names: Record<string, string> = {
     articles: "Articles",
     categories: "Categories",
     tags: "Tags",
@@ -86,19 +122,21 @@ const getModuleName = (module) => {
     pages: "Pages",
     gallery: "Gallery",
     videos: "Videos",
-    products: "Products/Ads",
+    products: "Product & Ads",
+    adsense: "Google Adsense",
     users: "Users",
     roles: "User Roles",
     menus: "Menus",
     settings: "Settings",
     scripts: "Script Manager",
+    backup: "Backup & Restore",
   };
   return names[module] || module.charAt(0).toUpperCase() + module.slice(1);
 };
 
 // Get action icon
-const getActionIcon = (action) => {
-  const icons = {
+const getActionIcon = (action: string) => {
+  const icons: Record<string, string> = {
     read: "👁️",
     create: "➕",
     update: "✏️",

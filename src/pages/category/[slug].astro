@@ -21,7 +21,8 @@ if (pool) {
             SELECT articles.*, categories.name as category_name 
             FROM articles 
             LEFT JOIN categories ON articles.category_id = categories.id 
-            WHERE category_id = ? AND status = 'published'
+            WHERE category_id = ? AND articles.status = 'published'
+              AND (articles.scheduled_publish IS NULL OR articles.scheduled_publish <= NOW())
             ORDER BY created_at DESC
         `,
       [category.id]
@@ -53,6 +54,7 @@ if (!category) {
                 <img
                   src={article.featured_image}
                   alt={article.title}
+                  loading="lazy"
                   class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                 />
               ) : (

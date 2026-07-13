@@ -47,14 +47,43 @@ import { Plus, Trash2 } from "@lucide/astro";
 
           <div>
             <Label htmlFor="bio">Bio</Label>
-            <Textarea id="bio" name="bio" placeholder="biodata" rows={4} />
+            <Textarea
+              id="bio"
+              name="bio"
+              placeholder="biodata"
+              rows={4}
+              value=""
+            />
+          </div>
+
+          <div>
+            <Label>Status</Label>
+            <div class="flex items-center space-x-2 mt-2">
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input
+                  type="checkbox"
+                  id="status"
+                  name="status"
+                  class="sr-only peer"
+                  checked
+                />
+                <div
+                  class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"
+                >
+                </div>
+                <span
+                  id="status-label"
+                  class="ml-3 text-sm font-medium text-green-600">Active</span
+                >
+              </label>
+            </div>
           </div>
 
           <div>
             <Label htmlFor="photo-upload">Profile Photo</Label>
             <Input type="file" id="photo-upload" accept="image/*" />
             <p class="text-xs text-gray-500 mt-1">
-              Upload author's profile photo (max 5MB)
+              Upload author photo (max 5MB)
             </p>
           </div>
 
@@ -88,7 +117,6 @@ import { Plus, Trash2 } from "@lucide/astro";
           </div>
         </CardContent>
       </Card>
-
       <div class="flex gap-3 mt-6">
         <Button type="submit">Create Author</Button>
         <a href="/admin/authors">
@@ -97,43 +125,47 @@ import { Plus, Trash2 } from "@lucide/astro";
       </div>
     </form>
   </div>
+</AdminLayout>
 
-  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-  <script is:inline src="/scripts/utils.js"></script>
-  <script>
-    // Social media icons list
-    const socialIcons = [
-      { name: "Facebook", icon: "facebook" },
-      { name: "Twitter", icon: "twitter" },
-      { name: "Instagram", icon: "instagram" },
-      { name: "TikTok", icon: "tiktok" },
-      { name: "LinkedIn", icon: "linkedin" },
-      { name: "YouTube", icon: "youtube" },
-      { name: "GitHub", icon: "github" },
-      { name: "Website", icon: "globe" },
-      { name: "Email", icon: "mail" },
-      { name: "Phone", icon: "phone" },
-    ];
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" is:inline></script>
+<script is:inline src="/scripts/utils.js"></script>
+<script>
+  // Social media icons list
+  const socialIcons = [
+    { name: "Facebook", icon: "facebook" },
+    { name: "Twitter", icon: "twitter" },
+    { name: "Instagram", icon: "instagram" },
+    { name: "TikTok", icon: "tiktok" },
+    { name: "LinkedIn", icon: "linkedin" },
+    { name: "YouTube", icon: "youtube" },
+    { name: "GitHub", icon: "github" },
+    { name: "Website", icon: "globe" },
+    { name: "Email", icon: "mail" },
+    { name: "Phone", icon: "phone" },
+  ];
 
-    let socialCounter = 0;
+  const form = document.getElementById("author-form") as HTMLFormElement;
+  let socialCounter = 0;
+  let photoBase64 = "";
 
-    // Function to create social media input row
-    function createSocialRow(icon = "", name = "", link = "") {
-      const id = socialCounter++;
-      const container = document.getElementById("social-links-container");
+  // Function to create social media input row
+  function createSocialRow(icon = "", name = "", link = "") {
+    const rowId = socialCounter++;
+    const container = document.getElementById("social-links-container");
+    if (!container) return;
 
-      const row = document.createElement("div");
-      row.className = "flex gap-2 items-start social-row";
-      row.dataset.id = id;
+    const row = document.createElement("div");
+    row.className = "flex gap-2 items-start social-row";
+    row.dataset.id = rowId.toString();
 
-      row.innerHTML = `
+    row.innerHTML = `
         <div class="flex-1 grid grid-cols-3 gap-2">
-          <select class="social-icon-select flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-id="${id}">
+          <select class="social-icon-select flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-id="${rowId}">
             <option value="">Select Icon</option>
             ${socialIcons
               .map(
                 (s) =>
-                  `<option value="${s.icon}" ${icon === s.icon ? "selected" : ""}>${s.name}</option>`
+                  `<option value="${s.icon}" ${icon === s.icon ? "selected" : ""}>${s.name}</option>`,
               )
               .join("")}
           </select>
@@ -142,143 +174,166 @@ import { Plus, Trash2 } from "@lucide/astro";
             placeholder="Name" 
             value="${name}"
             class="social-name flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" 
-            data-id="${id}"
+            data-id="${rowId}"
           />
           <input 
             type="url" 
             placeholder="https://..." 
             value="${link}"
             class="social-link flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" 
-            data-id="${id}"
+            data-id="${rowId}"
           />
         </div>
-        <button type="button" class="delete-social-btn inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-10 w-10 text-red-600" data-id="${id}">
+        <button type="button" class="delete-social-btn inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-10 w-10 text-red-600" data-id="${rowId}">
           <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
           </svg>
         </button>
       `;
 
-      container.appendChild(row);
+    container.appendChild(row);
 
-      // Add delete event
-      row.querySelector(".delete-social-btn").addEventListener("click", () => {
-        row.remove();
-      });
-    }
-
-    // Add social button click
-    document.getElementById("add-social-btn").addEventListener("click", () => {
-      createSocialRow();
+    // Add delete event
+    row.querySelector(".delete-social-btn")?.addEventListener("click", () => {
+      row.remove();
     });
+  }
 
-    // Photo upload preview
-    const photoUpload = document.getElementById("photo-upload");
-    const photoPreview = document.getElementById("photo-preview");
-    const photoPreviewImg = document.getElementById("photo-preview-img");
-    let photoBase64 = "";
+  // Add social button click
+  document.getElementById("add-social-btn")?.addEventListener("click", () => {
+    createSocialRow();
+  });
 
-    if (photoUpload) {
-      photoUpload.addEventListener("change", function (e) {
-        const file = e.target.files[0];
-        if (!file) return;
+  // Photo upload preview
+  const photoUpload = document.getElementById(
+    "photo-upload",
+  ) as HTMLInputElement;
+  const photoPreview = document.getElementById("photo-preview");
+  const photoPreviewImg = document.getElementById(
+    "photo-preview-img",
+  ) as HTMLImageElement;
 
-        if (!file.type.startsWith("image/")) {
-          Swal.fire({
-            icon: "error",
-            title: "Invalid File",
-            text: "Please select an image file",
-          });
-          return;
+  if (photoUpload) {
+    photoUpload.addEventListener("change", function (e: any) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      if (!file.type.startsWith("image/")) {
+        // @ts-ignore
+        Swal.fire({
+          icon: "error",
+          title: "Invalid File",
+          text: "Please select an image file",
+        });
+        return;
+      }
+
+      // Check file size (5MB)
+      if (file.size > 5 * 1024 * 1024) {
+        // @ts-ignore
+        Swal.fire({
+          icon: "error",
+          title: "File Too Large",
+          text: "Image size must be less than 5MB",
+        });
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = function (e: any) {
+        photoBase64 = e.target.result;
+        if (photoPreviewImg) photoPreviewImg.src = photoBase64;
+        if (photoPreview) photoPreview.classList.remove("hidden");
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // Status label toggle
+  const statusCheckbox = document.getElementById("status") as HTMLInputElement;
+  const statusLabel = document.getElementById("status-label");
+  if (statusCheckbox && statusLabel) {
+    statusCheckbox.addEventListener("change", () => {
+      statusLabel.textContent = statusCheckbox.checked ? "Active" : "Inactive";
+      statusLabel.className = `ml-3 text-sm font-medium ${statusCheckbox.checked ? "text-green-600" : "text-red-600"}`;
+    });
+  }
+
+  // Form submission
+  if (form) {
+    form.addEventListener("submit", async (e: any) => {
+      e.preventDefault();
+
+      const formData = new FormData(e.target);
+
+      // Collect social links
+      const socialLinks: Record<string, any> = {};
+      document.querySelectorAll(".social-row").forEach((row: any) => {
+        const icon = (
+          row.querySelector(".social-icon-select") as HTMLSelectElement
+        ).value;
+        const name = (row.querySelector(".social-name") as HTMLInputElement)
+          .value;
+        const link = (row.querySelector(".social-link") as HTMLInputElement)
+          .value;
+
+        if (icon && name && link) {
+          socialLinks[icon] = { name, link };
         }
-
-        // Check file size (5MB)
-        if (file.size > 5 * 1024 * 1024) {
-          Swal.fire({
-            icon: "error",
-            title: "File Too Large",
-            text: "Image size must be less than 5MB",
-          });
-          return;
-        }
-
-        const reader = new FileReader();
-        reader.onload = function (e) {
-          photoBase64 = e.target.result;
-          photoPreviewImg.src = photoBase64;
-          photoPreview.classList.remove("hidden");
-        };
-        reader.readAsDataURL(file);
       });
-    }
 
-    // Form submission
-    document
-      .getElementById("author-form")
-      .addEventListener("submit", async (e) => {
-        e.preventDefault();
+      const data = {
+        name: formData.get("name"),
+        email: formData.get("email"),
+        bio: formData.get("bio"),
+        status: (document.getElementById("status") as HTMLInputElement)?.checked
+          ? "active"
+          : "inactive",
+        photo: photoBase64,
+        social_links: JSON.stringify(socialLinks),
+      };
 
-        const formData = new FormData(e.target);
-
-        // Collect social links
-        const socialLinks = {};
-        document.querySelectorAll(".social-row").forEach((row) => {
-          const id = row.dataset.id;
-          const icon = row.querySelector(".social-icon-select").value;
-          const name = row.querySelector(".social-name").value;
-          const link = row.querySelector(".social-link").value;
-
-          if (icon && name && link) {
-            socialLinks[icon] = { name, link };
-          }
+      try {
+        const response = await fetch("/api/authors", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(data),
         });
 
-        const data = {
-          name: formData.get("name"),
-          email: formData.get("email"),
-          bio: formData.get("bio"),
-          photo: photoBase64,
-          social_links: JSON.stringify(socialLinks),
-        };
+        const result = await response.json();
 
-        try {
-          const response = await fetch("/api/authors", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify(data),
-          });
-
-          const result = await response.json();
-
-          if (response.ok) {
-            if (typeof window.showToast === "function") {
-              window.showToast("success", "Author created successfully!");
-            }
-            setTimeout(() => {
-              window.location.href = "/admin/authors";
-            }, 1000);
-          } else {
-            console.error("API Error:", result);
-            const errorMsg = result.error || "Failed to create author";
-            if (typeof window.showToast === "function") {
-              window.showToast("error", errorMsg);
-            } else {
-              alert("Error: " + errorMsg);
-            }
-          }
-        } catch (error) {
-          console.error("Submit error:", error);
-          if (typeof window.showToast === "function") {
-            window.showToast(
-              "error",
-              "Failed to create author: " + error.message
+        if (response.ok) {
+          if (typeof (window as any).showToast === "function") {
+            (window as any).showToast(
+              "success",
+              "Author created successfully!",
             );
+          }
+          setTimeout(() => {
+            window.location.href = "/admin/authors";
+          }, 1000);
+        } else {
+          console.error("API Error:", result);
+          const errorMsg = result.error || "Failed to create author";
+          if (typeof (window as any).showToast === "function") {
+            (window as any).showToast("error", errorMsg);
           } else {
-            alert("Error: " + error.message);
+            alert("Error: " + errorMsg);
           }
         }
-      });
-  </script>
-</AdminLayout>
+      } catch (error: any) {
+        console.error("Submit error:", error);
+        if (typeof (window as any).showToast === "function") {
+          (window as any).showToast(
+            "error",
+            "Failed to create author: " + error.message,
+          );
+        } else {
+          alert("Error: " + error.message);
+        }
+      }
+    });
+  }
+</script>

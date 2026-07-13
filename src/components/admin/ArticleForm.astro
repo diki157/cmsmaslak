@@ -109,6 +109,10 @@ const isEdit = !!article;
           <div class="space-y-2">
             <div class="flex items-center justify-between">
               <Label htmlFor="tags">Tags</Label>
+              <!-- Debug Info (Will be removed after fix) -->
+              <span class="text-[10px] text-muted-foreground">
+                ({tags.length} tags available in DB)
+              </span>
               <button
                 type="button"
                 class="ai-suggest-btn text-xs text-primary hover:text-primary/80 flex items-center gap-1"
@@ -140,27 +144,49 @@ const isEdit = !!article;
                   id="tag-search"
                   class="flex-1 bg-transparent border-none outline-none text-sm min-w-[100px]"
                   placeholder="Select or type tags..."
+                  autocomplete="off"
                 />
               </div>
               <div
                 id="tags-dropdown"
-                class="absolute z-10 w-full mt-1 bg-popover border rounded-md shadow-md hidden max-h-60 overflow-y-auto"
+                class="absolute z-[100] w-full mt-1 bg-white border-2 border-primary/20 rounded-md shadow-2xl hidden max-h-60 overflow-y-auto ring-1 ring-black/5"
               >
+                <div
+                  class="p-2 border-b bg-gray-50 text-[10px] uppercase font-bold text-muted-foreground sticky top-0"
+                >
+                  Select Tags
+                </div>
                 {
                   tags.map((tag: any) => (
                     <div
-                      class="px-3 py-2 cursor-pointer hover:bg-muted text-sm tag-option"
+                      class="px-3 py-2.5 cursor-pointer hover:bg-amber-50 text-sm tag-option flex items-center justify-between text-gray-700 border-b border-gray-100 last:border-0"
                       data-value={tag.name}
                     >
-                      {tag.name}
+                      <span class="font-medium">{tag.name}</span>
+                      <svg
+                        class="w-3.5 h-3.5 opacity-0 check-icon text-amber-500"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          stroke-width="3"
+                          d="M5 13l4 4L19 7"
+                        />
+                      </svg>
                     </div>
                   ))
                 }
                 <div
-                  class="px-3 py-2 text-xs text-muted-foreground border-t hidden"
+                  class="px-3 py-3 text-xs text-muted-foreground border-t bg-gray-50/50 hidden"
                   id="no-tags-found"
                 >
-                  No matching tags found. Press Enter to add new.
+                  Belum ada tag ini. Tekan <kbd
+                    class="px-1.5 py-0.5 rounded bg-white border border-gray-300 font-sans shadow-sm"
+                    >Enter</kbd
+                  > untuk membuat baru.
                 </div>
               </div>
             </div>
@@ -190,7 +216,7 @@ const isEdit = !!article;
               <button
                 type="button"
                 class="ai-suggest-btn text-xs text-primary hover:text-primary/80 flex items-center gap-1"
-                data-field="description"
+                data-field="meta_description"
               >
                 <svg
                   class="w-4 h-4"
@@ -209,12 +235,13 @@ const isEdit = !!article;
               </button>
             </div>
             <textarea
-              id="description"
-              name="description"
+              maxlength="160"
+              id="meta_description"
+              name="meta_description"
               rows="3"
               placeholder="Brief description for search engines (120-160 chars recommended)"
               class="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-              required>{article?.description || ""}</textarea
+              required>{article?.meta_description || ""}</textarea
             >
             <p class="text-xs text-muted-foreground">
               This will appear in search results
@@ -259,14 +286,14 @@ const isEdit = !!article;
 
           <!-- Social Media Description -->
           <div class="space-y-2">
-            <Label htmlFor="meta_description">Social Media Description</Label>
+            <Label htmlFor="social_description">Social Media Description</Label>
             <textarea
-              id="meta_description"
-              name="meta_description"
+              id="social_description"
+              name="social_description"
               rows="2"
               placeholder="Custom meta description for social media sharing (optional)"
               class="flex min-h-[60px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-              >{article?.meta_description || ""}</textarea
+              >{article?.social_description || ""}</textarea
             >
             <p class="text-xs text-muted-foreground">
               Override default description for social shares
@@ -277,310 +304,535 @@ const isEdit = !!article;
     </div>
 
     <!-- Right Column: Sidebar -->
-    <div class="flex items-start gap-2 h-fit sticky top-6">
-      <button
-        type="button"
-        id="toggle-sidebar"
-        class="p-2 rounded-lg bg-muted hover:bg-muted/80 transition-colors shrink-0"
-        title="Toggle sidebar"
-      >
-        <svg
-          id="toggle-icon"
-          class="w-5 h-5 transform transition-transform"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
+    <aside class="relative">
+      <div class="sticky top-6 flex items-start gap-2">
+        <!-- Toggle Button -->
+        <button
+          type="button"
+          id="toggle-sidebar"
+          class="p-2 rounded-lg bg-white border shadow-sm hover:bg-gray-50 transition-all shrink-0 z-50 order-first"
+          title="Toggle sidebar"
         >
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M9 5l7 7-7 7"></path>
-        </svg>
-      </button>
+          <svg
+            id="toggle-icon"
+            class="w-5 h-5 transform transition-transform"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M9 5l7 7-7 7"></path>
+          </svg>
+        </button>
 
-      <div class="space-y-6 transition-all duration-300 w-[350px]" id="sidebar">
-        <!-- Publish Settings Card -->
-        <Card>
-          <CardHeader>
-            <CardTitle>Publish Settings</CardTitle>
-          </CardHeader>
-          <CardContent class="space-y-4">
-            <!-- Status -->
-            <div class="space-y-2">
-              <Label htmlFor="status">Status</Label>
-              <Select id="status" name="status">
-                <option value="draft" selected={article?.status === "draft"}
-                  >Draft</option
-                >
-                <option
-                  value="published"
-                  selected={article?.status === "published"}>Published</option
-                >
-              </Select>
-            </div>
-
-            <!-- Category -->
-            <div class="space-y-2">
-              <Label htmlFor="category_id">Category</Label>
-              <Select id="category_id" name="category_id">
-                <option value="">Select Category</option>
-                {
-                  categories.map((cat: any) => (
-                    <option
-                      value={cat.id}
-                      selected={cat.id === article?.category_id}
-                    >
-                      {cat.name}
-                    </option>
-                  ))
-                }
-              </Select>
-            </div>
-
-            <!-- Author -->
-            <div class="space-y-2">
-              <Label htmlFor="author_id">Author (Written by)</Label>
-              <Select id="author_id" name="author_id">
-                <option
-                  value={currentUserId}
-                  selected={!article || article.author_id === currentUserId}
-                  >Current User</option
-                >
-                {
-                  authors
-                    .filter((a: any) => a.id !== currentUserId)
-                    .map((author: any) => (
-                      <option
-                        value={author.id}
-                        selected={author.id === article?.author_id}
-                      >
-                        {author.name}
-                      </option>
-                    ))
-                }
-              </Select>
-            </div>
-
-            <!-- Publisher -->
-            <div class="space-y-2">
-              <Label htmlFor="published_by">Publisher (Published by)</Label>
-              <Select id="published_by" name="published_by">
-                <option
-                  value={currentUserId}
-                  selected={!article || article.published_by === currentUserId}
-                  >Current User</option
-                >
-                {
-                  authors
-                    .filter((a: any) => a.id !== currentUserId)
-                    .map((author: any) => (
-                      <option
-                        value={author.id}
-                        selected={author.id === article?.published_by}
-                      >
-                        {author.name}
-                      </option>
-                    ))
-                }
-              </Select>
-            </div>
-
-            <!-- Featured Image -->
-            <div class="space-y-2">
-              <Label>Featured Image</Label>
-              <div
-                class={`border-2 border-dashed rounded-lg p-6 text-center cursor-pointer hover:bg-muted/50 transition-colors ${article?.featured_image ? "hidden" : ""}`}
-                id="featured-image-drop"
-              >
-                <svg
-                  class="w-12 h-12 mx-auto text-muted-foreground mb-2"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
-                  ></path>
-                </svg>
-                <span class="text-sm text-muted-foreground"
-                  >Click to upload</span
-                >
-                <input
-                  type="file"
-                  id="featured_image"
-                  class="hidden"
-                  accept="image/*"
-                />
+        <div
+          id="sidebar"
+          class="space-y-6 transition-all duration-300 w-[350px]"
+        >
+          <Card>
+            <CardHeader>
+              <CardTitle>Publish Settings</CardTitle>
+            </CardHeader>
+            <CardContent class="space-y-4">
+              <!-- Status -->
+              <div class="space-y-3">
+                <Label>Status</Label>
+                <div class="flex items-center gap-3">
+                  <input
+                    type="hidden"
+                    name="status"
+                    id="status"
+                    value={article?.status || "draft"}
+                  />
+                  <button
+                    type="button"
+                    id="status-toggle"
+                    class={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
+                      article?.status === "published"
+                        ? "bg-green-600"
+                        : "bg-gray-200"
+                    }`}
+                    role="switch"
+                    aria-checked={article?.status === "published"}
+                  >
+                    <span
+                      class={`pointer-events-none block h-6 w-6 rounded-full bg-white shadow-lg ring-0 transition-transform duration-200 ease-in-out ${
+                        article?.status === "published"
+                          ? "translate-x-5"
+                          : "translate-x-0"
+                      }`}></span>
+                  </button>
+                  <span
+                    id="status-label"
+                    class={`text-sm font-medium ${
+                      article?.status === "published"
+                        ? "text-green-600"
+                        : "text-muted-foreground"
+                    }`}
+                  >
+                    {article?.status === "published" ? "Published" : "Draft"}
+                  </span>
+                </div>
               </div>
-              <div
-                id="preview-container"
-                class={`mt-2 ${article?.featured_image ? "" : "hidden"}`}
-              >
-                <div
-                  class="aspect-video prose lg:prose-lg rounded-xl overflow-hidden shadow-lg mb-4"
+
+              <!-- Scheduled Publish Date -->
+              <div class="space-y-2 pt-2 border-t mt-4">
+                <Label htmlFor="scheduled_publish"
+                  >Schedule Publish (Optional)</Label
                 >
-                  <img
-                    id="preview-image"
-                    src={article?.featured_image || ""}
-                    alt={article?.title || "Preview"}
-                    class="w-full h-full object-cover"
+                <div class="relative">
+                  <Input
+                    type="datetime-local"
+                    id="scheduled_publish"
+                    name="scheduled_publish"
+                    value={article?.scheduled_publish
+                      ? new Date(
+                          new Date(article.scheduled_publish).getTime() -
+                            new Date().getTimezoneOffset() * 60000,
+                        )
+                          .toISOString()
+                          .slice(0, 16)
+                      : ""}
+                    class="text-sm"
+                  />
+                  <p class="text-[10px] text-muted-foreground mt-1">
+                    Leave blank to publish immediately. If set to a future date,
+                    status becomes "Scheduled".
+                  </p>
+                </div>
+              </div>
+
+              <!-- Category -->
+              <div class="space-y-2">
+                <Label htmlFor="category_id">Category</Label>
+                <Select id="category_id" name="category_id">
+                  <option value="">Select Category</option>
+                  {
+                    categories.map((cat: any) => (
+                      <option
+                        value={cat.id}
+                        selected={cat.id === article?.category_id}
+                      >
+                        {cat.name}
+                      </option>
+                    ))
+                  }
+                </Select>
+              </div>
+
+              <!-- Author -->
+              <div class="space-y-2">
+                <Label htmlFor="author_id">Author (Written by)</Label>
+                <Select id="author_id" name="author_id">
+                  <option
+                    value={currentUserId}
+                    selected={!article || article.author_id === currentUserId}
+                    >Current User</option
+                  >
+                  {
+                    authors
+                      .filter((a: any) => a.id !== currentUserId)
+                      .map((author: any) => (
+                        <option
+                          value={author.id}
+                          selected={author.id === article?.author_id}
+                        >
+                          {author.name}
+                        </option>
+                      ))
+                  }
+                </Select>
+              </div>
+
+              <!-- Publisher -->
+              <div class="space-y-2">
+                <Label htmlFor="published_by">Publisher (Published by)</Label>
+                <Select id="published_by" name="published_by">
+                  <option
+                    value={currentUserId}
+                    selected={!article ||
+                      article.published_by === currentUserId}
+                    >Current User</option
+                  >
+                  {
+                    authors
+                      .filter((a: any) => a.id !== currentUserId)
+                      .map((author: any) => (
+                        <option
+                          value={author.id}
+                          selected={author.id === article?.published_by}
+                        >
+                          {author.name}
+                        </option>
+                      ))
+                  }
+                </Select>
+              </div>
+
+              <!-- Featured Image -->
+              <div class="space-y-2">
+                <Label>Featured Image</Label>
+                <div
+                  class={`border-2 border-dashed rounded-lg p-6 text-center cursor-pointer hover:bg-muted/50 transition-colors ${article?.featured_image ? "hidden" : ""}`}
+                  id="featured-image-drop"
+                >
+                  <svg
+                    class="w-12 h-12 mx-auto text-muted-foreground mb-2"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+                    ></path>
+                  </svg>
+                  <span class="text-sm text-muted-foreground"
+                    >Click to upload</span
+                  >
+                  <input
+                    type="file"
+                    id="featured_image"
+                    class="hidden"
+                    accept="image/*"
                   />
                 </div>
-                <input
-                  type="hidden"
-                  name="featured_image_url"
-                  id="featured_image_url"
-                  value={article?.featured_image || ""}
-                />
-                <Button
-                  type="button"
-                  variant="destructive"
-                  size="sm"
-                  class="w-full"
-                  id="remove-image"
+                <div
+                  id="preview-container"
+                  class={`mt-2 ${article?.featured_image ? "" : "hidden"}`}
                 >
-                  Remove Image
+                  <div
+                    class="aspect-video prose lg:prose-lg rounded-xl overflow-hidden shadow-lg mb-4"
+                  >
+                    <img
+                      id="preview-image"
+                      src={article?.featured_image || ""}
+                      alt={article?.title || "Preview"}
+                      class="w-full h-full object-cover"
+                    />
+                  </div>
+                  <input
+                    type="hidden"
+                    name="featured_image_url"
+                    id="featured_image_url"
+                    value={article?.featured_image || ""}
+                  />
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    class="w-full"
+                    id="remove-image"
+                  >
+                    Remove Image
+                  </Button>
+                </div>
+              </div>
+
+              <!-- Submit Button -->
+              <div class="pt-4 border-t">
+                <Button type="submit" class="w-full">
+                  <svg
+                    class="w-4 h-4 mr-2"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M5 13l4 4L19 7"></path>
+                  </svg>
+                  {isEdit ? "Update Article" : "Publish Article"}
                 </Button>
               </div>
-            </div>
+            </CardContent>
+          </Card>
 
-            <!-- Submit Button -->
-            <div class="pt-4 border-t">
-              <Button type="submit" class="w-full">
-                <svg
-                  class="w-4 h-4 mr-2"
-                  fill="none"
+          <!-- SEO Analyzer -->
+          <input
+            type="hidden"
+            name="seo_score"
+            id="seo_score_input"
+            value={article?.seo_score || 0}
+          />
+          <SEOAnalyzer />
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Styles -->
+  <link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet" />
+  <link
+    href="https://cdn.jsdelivr.net/npm/quill-image-resize-module@3.0.0/image-resize.min.css"
+    rel="stylesheet"
+  />
+  <style is:global>
+    /* Image Resize & Drag Styles */
+    .ql-editor img {
+      cursor: move; /* Indicate it's draggable */
+      max-width: 100%;
+      height: auto;
+      display: inline-block;
+    }
+    .ql-editor img.resizing {
+      outline: 2px solid #2563eb;
+      outline-offset: 2px;
+    }
+    .ql-editor img:hover {
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.3);
+    }
+    .ql-editor {
+      min-height: 350px;
+      font-family: "Inter", sans-serif;
+    }
+
+    /* Fix for image resize overlay positioning */
+    .ql-image-resize-module {
+      z-index: 1000;
+    }
+
+    /* Font options in Quill */
+    .ql-font-amiri {
+      font-family: "Amiri", serif !important;
+    }
+    .ql-font-scheherazade {
+      font-family: "Scheherazade New", serif !important;
+    }
+    .ql-font-inter {
+      font-family: "Inter", sans-serif !important;
+    }
+
+    /* Toolbar dropdown labels */
+    .ql-snow .ql-picker.ql-font .ql-picker-label[data-value="amiri"]::before,
+    .ql-snow .ql-picker.ql-font .ql-picker-item[data-value="amiri"]::before {
+      content: "Amiri";
+      font-family: "Amiri", serif;
+    }
+    .ql-snow
+      .ql-picker.ql-font
+      .ql-picker-label[data-value="scheherazade"]::before,
+    .ql-snow
+      .ql-picker.ql-font
+      .ql-picker-item[data-value="scheherazade"]::before {
+      content: "Scheherazade";
+      font-family: "Scheherazade New", serif;
+    }
+    .ql-snow .ql-picker.ql-font .ql-picker-label[data-value="inter"]::before,
+    .ql-snow .ql-picker.ql-font .ql-picker-item[data-value="inter"]::before {
+      content: "Inter (Default)";
+    }
+
+    /* Sidebar Collapse States */
+    .sidebar-collapsed #sidebar {
+      display: none;
+    }
+    .sidebar-collapsed #main-container {
+      grid-template-columns: 1fr auto !important;
+    }
+    .sidebar-collapsed #toggle-icon {
+      transform: rotate(180deg);
+    }
+
+    /* Gallery Modal Styles */
+    #gallery-modal {
+      transition: opacity 0.2s ease-in-out;
+    }
+    #gallery-modal.hidden {
+      display: none;
+      opacity: 0;
+    }
+    .gallery-item:hover .gallery-item-overlay {
+      opacity: 1;
+    }
+    .gallery-item.selected {
+      outline: 4px solid #f59e0b;
+      outline-offset: -4px;
+    }
+  </style>
+
+  <!-- Gallery Modal -->
+  <div
+    id="gallery-modal"
+    class="fixed inset-0 z-[200] hidden overflow-y-auto"
+    aria-labelledby="modal-title"
+    role="dialog"
+    aria-modal="true"
+  >
+    <div
+      class="flex items-center justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0"
+    >
+      <div
+        class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity"
+        aria-hidden="true"
+        id="close-gallery-bg"
+      >
+      </div>
+      <span
+        class="hidden sm:inline-block sm:align-middle sm:h-screen"
+        aria-hidden="true">&#8203;</span
+      >
+      <div
+        class="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-4xl sm:w-full"
+      >
+        <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
+          <div class="flex justify-between items-center mb-4">
+            <h3
+              class="text-lg font-medium leading-6 text-gray-900"
+              id="modal-title"
+            >
+              Select Image from Gallery
+            </h3>
+            <button
+              type="button"
+              class="text-gray-400 hover:text-gray-500"
+              id="close-gallery-btn"
+            >
+              <span class="sr-only">Close</span>
+              <svg
+                class="h-6 w-6"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  d="M6 18L18 6M6 6l12 12"></path>
+              </svg>
+            </button>
+          </div>
+
+          <div class="mb-4">
+            <Input
+              type="text"
+              id="gallery-search"
+              placeholder="Search images by name..."
+            />
+          </div>
+
+          <div
+            id="gallery-items-container"
+            class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 max-h-[60vh] overflow-y-auto p-1"
+          >
+            <!-- Images will be loaded here -->
+            <div
+              class="col-span-full py-20 text-center text-muted-foreground"
+              id="gallery-loading"
+            >
+              <svg
+                class="animate-spin h-8 w-8 mx-auto mb-2 text-primary"
+                xmlns="http://www.w3.org/2000/svg"
+                fill="none"
+                viewBox="0 0 24 24"
+              >
+                <circle
+                  class="opacity-25"
+                  cx="12"
+                  cy="12"
+                  r="10"
                   stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M5 13l4 4L19 7"></path>
-                </svg>
-                {isEdit ? "Update Article" : "Publish Article"}
-              </Button>
+                  stroke-width="4"></circle>
+                <path
+                  class="opacity-75"
+                  fill="currentColor"
+                  d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                ></path>
+              </svg>
+              Loading gallery...
             </div>
-          </CardContent>
-        </Card>
-
-        <!-- SEO Analyzer -->
-        <SEOAnalyzer />
+          </div>
+        </div>
+        <div
+          class="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse gap-2"
+        >
+          <Button type="button" id="insert-selected-btn" disabled
+            >Insert Selected</Button
+          >
+          <Button type="button" variant="outline" id="cancel-gallery-btn"
+            >Cancel</Button
+          >
+        </div>
       </div>
     </div>
   </div>
+
+  <!-- Safelist for Tailwind classes used in JS -->
+  <div
+    class="hidden bg-green-600 bg-gray-200 text-green-600 text-blue-600 translate-x-5 translate-x-0 text-muted-foreground opacity-100 opacity-0 ql-font-amiri ql-font-scheherazade ql-font-inter"
+  >
+  </div>
+
+  <!-- Scripts -->
+  <link
+    href="https://fonts.googleapis.com/css2?family=Amiri&family=Scheherazade+New&family=Inter:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Libraries -->
+  <script is:inline src="https://cdn.quilljs.com/1.3.6/quill.js"></script>
+  <script
+    is:inline
+    src="https://cdn.jsdelivr.net/npm/quill-image-resize-module@3.0.0/image-resize.min.js"
+  ></script>
+  <script
+    is:inline
+    src="https://cdn.jsdelivr.net/npm/quill-image-drop-module@1.0.3/index.js"
+  ></script>
+
+  <!-- Custom Editor Logic -->
+  <script is:inline src={`/js/article-editor.js?v=${Date.now()}`}></script>
+
+  <script is:inline define:vars={{ isEdit, article, tags }}>
+    // Ensure the editor initializes correctly
+    function startEditor() {
+      console.log("[Editor] Attempting to start editor...");
+
+      if (window.initArticleEditor) {
+        try {
+          // Additional font registration if Quill is present
+          if (window.Quill) {
+            const Font = window.Quill.import("formats/font");
+            if (Font) {
+              Font.whitelist = ["inter", "amiri", "scheherazade"];
+              window.Quill.register(Font, true);
+            }
+          }
+
+          window.initArticleEditor(isEdit, article, tags);
+          console.log("[Editor] Editor successfully started.");
+        } catch (err) {
+          console.error("[Editor] Failed to initialize editor:", err);
+        }
+      } else {
+        console.error(
+          "[Editor] window.initArticleEditor not found! Retrying in 500ms...",
+        );
+        setTimeout(startEditor, 500);
+      }
+    }
+
+    function initEditorSafe() {
+      // Small timeout to ensure Quill scripts are fully evaluated
+      setTimeout(startEditor, 100);
+    }
+
+    // Run immediately if possible
+    if (document.readyState === "complete" || document.readyState === "interactive") {
+      initEditorSafe();
+    } else {
+      document.addEventListener("DOMContentLoaded", initEditorSafe);
+    }
+    
+    // Also run on Astro SPA navigation
+    document.addEventListener("astro:page-load", initEditorSafe);
+  </script>
 </form>
-
-<!-- Styles -->
-<link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet" />
-<link
-  href="https://cdn.jsdelivr.net/npm/quill-image-resize-module@3.0.0/image-resize.min.css"
-  rel="stylesheet"
-/>
-
-<style is:global>
-  .ql-editor img {
-    cursor: pointer;
-    max-width: 100%;
-    height: auto;
-  }
-  .ql-editor img.resizing {
-    outline: 2px solid #2563eb;
-    outline-offset: 2px;
-  }
-  .ql-editor img:hover {
-    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.3);
-  }
-  .ql-editor {
-    min-height: 350px;
-    font-family: "Inter", sans-serif;
-  }
-
-  /* Font options in Quill */
-  .ql-font-amiri {
-    font-family: "Amiri", serif !important;
-  }
-  .ql-font-scheherazade {
-    font-family: "Scheherazade New", serif !important;
-  }
-  .ql-font-inter {
-    font-family: "Inter", sans-serif !important;
-  }
-
-  /* Toolbar dropdown labels */
-  .ql-snow .ql-picker.ql-font .ql-picker-label[data-value="amiri"]::before,
-  .ql-snow .ql-picker.ql-font .ql-picker-item[data-value="amiri"]::before {
-    content: "Amiri";
-    font-family: "Amiri", serif;
-  }
-  .ql-snow
-    .ql-picker.ql-font
-    .ql-picker-label[data-value="scheherazade"]::before,
-  .ql-snow
-    .ql-picker.ql-font
-    .ql-picker-item[data-value="scheherazade"]::before {
-    content: "Scheherazade";
-    font-family: "Scheherazade New", serif;
-  }
-  .ql-snow .ql-picker.ql-font .ql-picker-label[data-value="inter"]::before,
-  .ql-snow .ql-picker.ql-font .ql-picker-item[data-value="inter"]::before {
-    content: "Inter (Default)";
-  }
-</style>
-<CardContent class="space-y-4" />
-
-<!-- Styles -->
-<link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet" />
-<link
-  href="https://cdn.jsdelivr.net/npm/quill-image-resize-module@3.0.0/image-resize.min.css"
-  rel="stylesheet"
-/>
-
-<style is:global>
-  .ql-editor img {
-    cursor: pointer;
-    max-width: 100%;
-    height: auto;
-  }
-  .ql-editor img.resizing {
-    outline: 2px solid #2563eb;
-    outline-offset: 2px;
-  }
-  .ql-editor img:hover {
-    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.3);
-  }
-  .ql-editor {
-    min-height: 350px;
-  }
-</style>
-
-<!-- Scripts -->
-<link
-  href="https://fonts.googleapis.com/css2?family=Amiri&family=Scheherazade+New&family=Inter:wght@400;500;600;700&display=swap"
-  rel="stylesheet"
-/>
-<script is:inline src="https://cdn.quilljs.com/1.3.6/quill.js"></script>
-<script is:inline>
-  // Register fonts before initializing editor
-  if (window.Quill) {
-    const Font = window.Quill.import("formats/font");
-    Font.whitelist = ["inter", "amiri", "scheherazade"];
-    window.Quill.register(Font, true);
-  }
-</script>
-<script is:inline src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-<script is:inline src="https://cdn.tailwindcss.com"></script>
-<script
-  is:inline
-  src="https://cdn.jsdelivr.net/npm/quill-image-resize-module@3.0.0/image-resize.min.js"
-></script>
-<script is:inline src="/js/article-editor.js"></script>
-
-<script define:vars={{ isEdit, article }}>
-  window.initArticleEditor(isEdit, article);
-</script>

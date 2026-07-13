@@ -10,8 +10,9 @@
     --card-foreground: 222.2 84% 4.9%;
     --popover: 0 0% 100%;
     --popover-foreground: 222.2 84% 4.9%;
-    --primary: 42, 80%, 63%; /* Gold #EDC056 */
-    --primary-foreground: 0, 0%, 0%;
+    --primary: 42 80% 63%; /* Gold #EDC056 */
+    --primary-foreground: 0 0% 0%;
+
     --secondary: 210 40% 96.1%;
     --secondary-foreground: 222.2 47.4% 11.2%;
     --muted: 210 40% 96.1%;
@@ -27,14 +28,14 @@
   }
 
   .dark {
-    --background: 253, 44%, 15%; /* Darker Purple (Navy-ish) */
-    --foreground: 210, 40%, 98%;
-    --card: 253, 44%, 15%; /* Darker Purple (Navy-ish) */
-    --card-foreground: 210, 40%, 98%;
-    --popover: 253, 44%, 15%;
-    --popover-foreground: 210, 40%, 98%;
-    --primary: 42, 80%, 63%; /* Gold #EDC056 */
-    --primary-foreground: 0, 0%, 0%;
+    --background: 253 44% 15%; /* Darker Purple (Navy-ish) */
+    --foreground: 210 40% 98%;
+    --card: 253 44% 15%; /* Darker Purple (Navy-ish) */
+    --card-foreground: 210 40% 98%;
+    --popover: 253 44% 15%;
+    --popover-foreground: 210 40% 98%;
+    --primary: 42 80% 63%; /* Gold #EDC056 */
+    --primary-foreground: 0 0% 0%;
     --secondary: 217.2 32.6% 17.5%;
     --secondary-foreground: 210 40% 98%;
     --muted: 217.2 32.6% 17.5%;
@@ -145,4 +146,57 @@
   .gold {
     @apply bg-[#EDC056];
   }
+}
+
+/* Quill Alignment Styles */
+.ql-align-center {
+  @apply text-center;
+  text-align: center !important;
+}
+.ql-align-right {
+  @apply text-right;
+  text-align: right !important;
+}
+.ql-align-justify {
+  @apply text-justify;
+  text-align: justify !important;
+}
+.ql-direction-rtl {
+  direction: rtl;
+  text-align: inherit;
+}
+.ql-indent-1 {
+  padding-left: 3em;
+}
+.ql-indent-2 {
+  padding-left: 6em;
+}
+.ql-indent-3 {
+  padding-left: 9em;
+}
+.ql-indent-4 {
+  padding-left: 12em;
+}
+.ql-indent-5 {
+  padding-left: 15em;
+}
+.ql-indent-6 {
+  padding-left: 18em;
+}
+.ql-indent-7 {
+  padding-left: 21em;
+}
+.ql-indent-8 {
+  padding-left: 24em;
+}
+
+/* Font support if needed */
+.ql-font-amiri {
+  font-family: "Amiri", serif;
+}
+.ql-font-scheherazade {
+  font-family: "Scheherazade New", serif;
+}
+.ql-font-inter {
+  font-family: "Inter", sans-serif;
 }

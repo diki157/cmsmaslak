@@ -1,0 +1,229 @@
+---
+import AdminLayout from "@/layouts/AdminLayout.astro";
+import Card from "@/components/ui/Card.astro";
+import CardContent from "@/components/ui/CardContent.astro";
+import Button from "@/components/ui/Button.astro";
+import { SquarePen, Trash2, Plus } from "@lucide/astro";
+import { getDB } from "@/lib/db";
+
+const pool = await getDB();
+let adsenseList = [];
+
+const positionLabels: Record<string, string> = {
+  home: "Beranda - Bawah Produk",
+  sidebar: "Artikel - Sidebar",
+  article_top: "Artikel - Atas",
+  article_middle: "Artikel - Tengah",
+  article_bottom: "Artikel - Bawah",
+  top: "Top Header",
+  bottom: "Bottom Footer",
+  floating: "Floating",
+};
+
+if (pool) {
+  const [rows] = await pool.query(
+    "SELECT * FROM adsense ORDER BY created_at DESC"
+  );
+  adsenseList = rows;
+}
+---
+
+<AdminLayout title="AdSense Settings">
+  <div class="flex justify-between items-center mb-6">
+    <div>
+      <h1 class="text-3xl font-bold text-foreground">AdSense Management</h1>
+      <p class="text-sm text-muted-foreground">
+        Manage your Google AdSense scripts and placements
+      </p>
+    </div>
+    <a href="/admin/adsense/create">
+      <Button className="flex items-center gap-2">
+        <Plus size={18} /> Add New AdSense
+      </Button>
+    </a>
+  </div>
+
+  <Card>
+    <CardContent class="p-0 overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="bg-muted/50 border-b">
+              <th
+                class="px-4 py-3 text-left font-medium text-muted-foreground w-1/4"
+                >Name</th
+              >
+              <th class="px-4 py-3 text-left font-medium text-muted-foreground"
+                >Position</th
+              >
+              <th class="px-4 py-3 text-left font-medium text-muted-foreground"
+                >Status</th
+              >
+              <th class="px-4 py-3 text-left font-medium text-muted-foreground"
+                >Created At</th
+              >
+              <th class="px-4 py-3 text-right font-medium text-muted-foreground"
+                >Actions</th
+              >
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-border">
+            {
+              adsenseList.length > 0 ? (
+                adsenseList.map((item: any) => (
+                  <tr class="hover:bg-muted/30 transition-colors">
+                    <td class="px-4 py-4 font-medium">{item.name}</td>
+                    <td class="px-4 py-4">
+                      <span class="px-2 py-1 bg-secondary text-secondary-foreground rounded text-xs">
+                        {positionLabels[item.position] || item.position}
+                      </span>
+                    </td>
+                    <td class="px-4 py-4">
+                      <label class="relative inline-flex items-center cursor-pointer">
+                        <input
+                          type="checkbox"
+                          class="sr-only peer status-toggle"
+                          data-id={item.id}
+                          data-name={item.name}
+                          checked={item.status === "active"}
+                        />
+                        <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-green-600" />
+                        <span class="ms-2 text-xs font-medium text-muted-foreground whitespace-nowrap">
+                          {item.status === "active" ? "Active" : "Inactive"}
+                        </span>
+                      </label>
+                    </td>
+                    <td class="px-4 py-4 text-muted-foreground">
+                      {new Date(item.created_at).toLocaleDateString()}
+                    </td>
+                    <td class="px-4 py-4 text-right">
+                      <div class="flex items-center justify-end gap-2">
+                        <a
+                          href={`/admin/adsense/edit/${item.id}`}
+                          class="p-2 hover:bg-muted rounded-md transition-colors"
+                          title="Edit"
+                        >
+                          <SquarePen size={18} class="text-blue-500" />
+                        </a>
+                        <button
+                          class="p-2 hover:bg-muted rounded-md transition-colors delete-adsense"
+                          data-id={item.id}
+                          data-name={item.name}
+                          title="Delete"
+                        >
+                          <Trash2 size={18} class="text-red-500" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td
+                    colspan="5"
+                    class="px-4 py-10 text-center text-muted-foreground"
+                  >
+                    No AdSense entries found. Click "Add New AdSense" to get
+                    started.
+                  </td>
+                </tr>
+              )
+            }
+          </tbody>
+        </table>
+      </div>
+    </CardContent>
+  </Card>
+
+  <script is:inline src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script>
+    declare var Swal: any;
+    document.querySelectorAll(".delete-adsense").forEach((btn) => {
+      btn.addEventListener("click", async (e) => {
+        const id = (btn as HTMLElement).dataset.id;
+        const name = (btn as HTMLElement).dataset.name;
+
+        const result = await Swal.fire({
+          title: "Are you sure?",
+          text: `You are about to delete AdSense "${name}". This action cannot be undone!`,
+          icon: "warning",
+          showCancelButton: true,
+          confirmButtonColor: "#d33",
+          cancelButtonColor: "#3085d6",
+          confirmButtonText: "Yes, delete it!",
+        });
+
+        if (result.isConfirmed) {
+          try {
+            const res = await fetch(`/api/adsense?id=${id}`, {
+              method: "DELETE",
+            });
+            if (res.ok) {
+              Swal.fire({
+                title: "Deleted!",
+                text: "AdSense has been deleted.",
+                icon: "success",
+                timer: 1500,
+                showConfirmButton: false,
+              }).then(() => {
+                window.location.reload();
+              });
+            } else {
+              Swal.fire("Error", "Failed to delete AdSense entry", "error");
+            }
+          } catch (err) {
+            console.error(err);
+            Swal.fire("Error", "An unexpected error occurred", "error");
+          }
+        }
+      });
+    });
+
+    // Quick toggle status
+    document.querySelectorAll(".status-toggle").forEach((toggle) => {
+      toggle.addEventListener("change", async (e) => {
+        const id = (e.target as HTMLElement).dataset.id;
+        const name = (e.target as HTMLElement).dataset.name;
+        const isChecked = (e.target as HTMLInputElement).checked;
+        const newStatus = isChecked ? "active" : "inactive";
+        const label = (e.target as HTMLElement).nextElementSibling
+          ?.nextElementSibling;
+
+        try {
+          // Fetch existing data first to ensure we don't lose script/position
+          const resList = await fetch("/api/adsense");
+          const list = await resList.json();
+          const item = list.find((a: any) => a.id == id);
+
+          if (!item) throw new Error("Item not found");
+
+          const res = await fetch("/api/adsense", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              ...item,
+              status: newStatus,
+            }),
+          });
+
+          if (res.ok) {
+            if (label) label.textContent = isChecked ? "Active" : "Inactive";
+            Swal.fire({
+              icon: "success",
+              title: "Updated",
+              text: `${name} is now ${newStatus}`,
+              timer: 1000,
+              showConfirmButton: false,
+            });
+          } else {
+            throw new Error("Update failed");
+          }
+        } catch (err) {
+          console.error(err);
+          (e.target as HTMLInputElement).checked = !isChecked; // revert
+          Swal.fire("Error", "Failed to update status", "error");
+        }
+      });
+    });
+  </script>
+</AdminLayout>

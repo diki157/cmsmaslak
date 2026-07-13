@@ -1,0 +1,217 @@
+---
+import AdminLayout from "@/layouts/AdminLayout.astro";
+import Card from "@/components/ui/Card.astro";
+import CardHeader from "@/components/ui/CardHeader.astro";
+import CardTitle from "@/components/ui/CardTitle.astro";
+import CardContent from "@/components/ui/CardContent.astro";
+import Button from "@/components/ui/Button.astro";
+import { Download, Upload, ShieldAlert, History } from "@lucide/astro";
+---
+
+<AdminLayout title="Backup & Restore">
+  <div class="max-w-4xl mx-auto space-y-6">
+    <div class="flex flex-col gap-2">
+      <h1 class="text-3xl font-bold text-foreground">Backup & Restore</h1>
+      <p class="text-muted-foreground">
+        Manage your database backups and system recovery
+      </p>
+    </div>
+
+    <!-- Alert Box -->
+    <div
+      class="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-900/30 p-4 rounded-xl flex gap-4 items-start"
+    >
+      <div class="bg-amber-100 dark:bg-amber-900/40 p-2 rounded-lg">
+        <ShieldAlert class="w-5 h-5 text-amber-600 dark:text-amber-400" />
+      </div>
+      <div class="space-y-1">
+        <h4 class="font-bold text-amber-900 dark:text-amber-200">
+          Perhatian Penting
+        </h4>
+        <p
+          class="text-sm text-amber-800/80 dark:text-amber-300/80 leading-relaxed"
+        >
+          Melakukan "Restore" akan menghapus seluruh data saat ini dan
+          menggantinya dengan data dari file backup. Pastikan Anda telah
+          mengunduh backup terbaru sebelum melakukan restore untuk menghindari
+          kehilangan data yang tidak disengaja.
+        </p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <!-- Backup Section -->
+      <Card class="hover:shadow-md transition-shadow">
+        <CardHeader>
+          <div class="flex items-center gap-3">
+            <div class="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
+              <Download class="w-5 h-5 text-blue-600 dark:text-blue-400" />
+            </div>
+            <CardTitle>Ekspor Database</CardTitle>
+          </div>
+        </CardHeader>
+        <CardContent class="space-y-4">
+          <p class="text-sm text-muted-foreground">
+            Unduh seluruh struktur dan isi database Anda dalam format file SQL.
+            Gunakan ini untuk cadangan rutin atau migrasi data.
+          </p>
+          <div class="pt-4">
+            <Button
+              id="btn-backup"
+              class="w-full h-12 gap-2 text-base font-bold"
+            >
+              <Download size={18} /> Unduh Backup (.sql)
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      <!-- Restore Section -->
+      <Card class="hover:shadow-md transition-shadow">
+        <CardHeader>
+          <div class="flex items-center gap-3">
+            <div class="p-2 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
+              <Upload class="w-5 h-5 text-purple-600 dark:text-purple-400" />
+            </div>
+            <CardTitle>Impor Database</CardTitle>
+          </div>
+        </CardHeader>
+        <CardContent class="space-y-4">
+          <p class="text-sm text-muted-foreground">
+            Unggah file backup SQL untuk mengembalikan data website Anda ke
+            titik waktu tertentu.
+          </p>
+          <div class="pt-4">
+            <input type="file" id="restore-file" accept=".sql" class="hidden" />
+            <Button
+              id="btn-restore-trigger"
+              variant="outline"
+              class="w-full h-12 gap-2 text-base border-dashed border-2 hover:border-purple-500 hover:text-purple-600"
+            >
+              <Upload size={18} /> Pilih File & Restore
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+
+    <!-- Info Section -->
+    <Card>
+      <CardHeader>
+        <div class="flex items-center gap-3">
+          <History class="w-5 h-5 text-muted-foreground" />
+          <CardTitle class="text-lg">Tips Backup</CardTitle>
+        </div>
+      </CardHeader>
+      <CardContent>
+        <ul class="space-y-3">
+          <li class="flex gap-3 text-sm text-muted-foreground">
+            <span class="text-blue-500 font-bold">•</span>
+            Lakukan backup setidaknya seminggu sekali atau sebelum melakukan pembaruan
+            besar pada sistem.
+          </li>
+          <li class="flex gap-3 text-sm text-muted-foreground">
+            <span class="text-blue-500 font-bold">•</span>
+            Simpan file backup di tempat yang aman (Cloud Storage atau Harddisk Eksternal).
+          </li>
+          <li class="flex gap-3 text-sm text-muted-foreground">
+            <span class="text-blue-500 font-bold">•</span>
+            Ingat: Backup ini hanya berisi database (teks, pengaturan, user). File
+            gambar di folder <code>/public/uploads</code> harus dibackup secara manual
+            melalui FTP/File Manager.
+          </li>
+        </ul>
+      </CardContent>
+    </Card>
+  </div>
+</AdminLayout>
+
+<script is:inline src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script>
+  // Backup Logic
+  document.getElementById("btn-backup").addEventListener("click", async () => {
+    const btn = document.getElementById("btn-backup") as HTMLButtonElement;
+    const originalText = btn.innerHTML;
+
+    try {
+      btn.disabled = true;
+      btn.innerHTML = '<span class="animate-spin mr-2">⏳</span> Memproses...';
+
+      // Redirect window to download the file directly from API
+      window.location.href = "/api/admin/backup";
+
+      setTimeout(() => {
+        btn.disabled = false;
+        btn.innerHTML = originalText;
+      }, 3000);
+    } catch (error) {
+      console.error(error);
+      Swal.fire("Error", "Gagal memproses backup", "error");
+      btn.disabled = false;
+      btn.innerHTML = originalText;
+    }
+  });
+
+  // Restore Trigger
+  const fileInput = document.getElementById("restore-file") as HTMLInputElement;
+  const triggerBtn = document.getElementById("btn-restore-trigger");
+
+  triggerBtn.addEventListener("click", () => fileInput.click());
+
+  fileInput.addEventListener("change", async (e) => {
+    const file = fileInput.files?.[0];
+    if (!file) return;
+
+    const result = await Swal.fire({
+      title: "Apakah Anda Yakin?",
+      html: `Data saat ini akan <b>DIHAPUS</b> dan diganti dengan isi file: <br><span class="text-red-600 font-mono text-sm">${file.name}</span>`,
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonColor: "#d33",
+      cancelButtonColor: "#3085d6",
+      confirmButtonText: "Ya, Restore Sekarang!",
+      cancelButtonText: "Batal",
+    });
+
+    if (result.isConfirmed) {
+      Swal.fire({
+        title: "Sedang Memproses Restore",
+        text: "Harap jangan menutup halaman ini...",
+        allowOutsideClick: false,
+        didOpen: () => {
+          Swal.showLoading();
+        },
+      });
+
+      const formData = new FormData();
+      formData.append("backup", file);
+
+      try {
+        const res = await fetch("/api/admin/restore", {
+          method: "POST",
+          body: formData,
+        });
+
+        if (res.ok) {
+          await Swal.fire({
+            icon: "success",
+            title: "Restore Berhasil!",
+            text: "Sistem database telah diperbarui ke versi backup.",
+            confirmButtonText: "OK",
+          });
+          window.location.reload();
+        } else {
+          const data = await res.json();
+          throw new Error(data.error || "Terjadi kesalahan saat restore");
+        }
+      } catch (error: any) {
+        console.error(error);
+        Swal.fire("Gagal Restore", error.message, "error");
+      } finally {
+        fileInput.value = "";
+      }
+    } else {
+      fileInput.value = "";
+    }
+  });
+</script>

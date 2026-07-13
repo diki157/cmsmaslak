@@ -573,6 +573,7 @@ if (totalPages >= 1) {
   </div>
 
   <script>
+  document.addEventListener("astro:page-load", () => {
     const modal = document.getElementById("role-modal");
     const modalTitle = document.getElementById("modal-title");
     const roleForm = document.getElementById("role-form");
@@ -645,7 +646,14 @@ if (totalPages >= 1) {
           body: JSON.stringify(data),
         });
 
-        if (!res.ok) throw new Error("Failed to save role");
+        if (!res.ok) {
+          let errorMsg = "Failed to save role";
+          try {
+            const resData = await res.json();
+            if (resData.error) errorMsg = resData.error;
+          } catch(e) {}
+          throw new Error(errorMsg);
+        }
 
         window.showToast(
           "success",
@@ -755,5 +763,6 @@ if (totalPages >= 1) {
         setTimeout(() => location.reload(), 1000);
       }
     });
+  });
   </script>
 </AdminLayout>

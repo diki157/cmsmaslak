@@ -3,6 +3,9 @@ import type { PoolConnection } from "mysql2/promise";
 interface RelatedArticle {
   title: string;
   slug: string;
+  id: number;
+  featured_image: string | null;
+  created_at: string;
 }
 
 /**
@@ -19,9 +22,10 @@ export async function getRelatedArticles(
 
   try {
     let query = `
-      SELECT articles.title, articles.slug, articles.id
+      SELECT articles.title, articles.slug, articles.id, articles.featured_image, articles.created_at
       FROM articles
-      WHERE articles.status = 'published' 
+      WHERE articles.status = 'published'
+        AND (articles.scheduled_publish IS NULL OR articles.scheduled_publish <= NOW())
         AND articles.id != ?
     `;
 
@@ -82,8 +86,8 @@ export function injectRelatedArticles(
   const bacaJugaHTML = relatedArticles
     .map(
       (article) => `
-    <p class="baca-juga text-lg lg:text-xl underline text-gray-600 dark:text-gray-400 font-medium my-6">
-      Baca Juga: <a href="/article/${article.slug}" class="text-primary hover:underline">${article.title}</a>
+    <p class="baca-juga text-lg lg:text-xl font-medium my-6" style="color: hsl(var(--primary)) !important; text-decoration: none !important;">
+      Baca Juga: <a href="/article/${article.slug}" style="color: hsl(var(--primary)) !important; text-decoration: none !important;">${article.title}</a>
     </p>
   `
     )

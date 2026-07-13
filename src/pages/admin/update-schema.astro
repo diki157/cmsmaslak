@@ -69,8 +69,8 @@ import Button from "@/components/ui/Button.astro";
               focus keywords
             </li>
             <li>
-              <code class="bg-muted px-1 rounded">meta_description</code> - TEXT
-              - For social media meta
+              <code class="bg-muted px-1 rounded">meta_description</code> - TEXT -
+              For social media meta
             </li>
             <li>
               <code class="bg-muted px-1 rounded">content_plain</code> - TEXT - Plain
@@ -79,6 +79,14 @@ import Button from "@/components/ui/Button.astro";
             <li>
               <code class="bg-muted px-1 rounded">published_by</code> - INT - User
               who published the article
+            </li>
+            <li>
+              <code class="bg-muted px-1 rounded">endorsements</code> - TABLE - New
+              table for endorsement ads module
+            </li>
+            <li class="font-semibold text-primary">
+              <code class="bg-primary/10 px-1 rounded">authors.status</code> - VARCHAR(20)
+              - For active/inactive toggle
             </li>
           </ul>
         </div>
@@ -126,9 +134,26 @@ ADD COLUMN meta_description TEXT AFTER keywords,
 ADD COLUMN content_plain TEXT AFTER meta_description,
 ADD COLUMN published_by INT AFTER author_id;
 
--- Optional: Rename excerpt to description
-ALTER TABLE articles 
-CHANGE COLUMN excerpt description TEXT;</code></pre>
+-- Create endorsements table
+CREATE TABLE IF NOT EXISTS endorsements (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    image LONGTEXT,
+    link TEXT,
+    position VARCHAR(50) DEFAULT 'sidebar',
+    show_home BOOLEAN DEFAULT FALSE,
+    show_page BOOLEAN DEFAULT FALSE,
+    show_article BOOLEAN DEFAULT FALSE,
+    status VARCHAR(20) DEFAULT 'active',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+-- Add status to authors
+ALTER TABLE authors ADD COLUMN IF NOT EXISTS status VARCHAR(20) DEFAULT 'active' AFTER social_links;
+
+-- Seed Maintenance Mode Setting
+INSERT IGNORE INTO settings (key_name, value) VALUES ('maintenance_mode', 'off');</code></pre>
         </div>
 
         <button
@@ -210,8 +235,11 @@ CHANGE COLUMN excerpt description TEXT;</code></pre>
             </div>
           `;
 
-            if (typeof window.showToast === "function") {
-              window.showToast("success", "Database updated successfully!");
+            if (typeof (window as any).showToast === "function") {
+              (window as any).showToast(
+                "success",
+                "Database updated successfully!"
+              );
             }
 
             // Redirect to articles after 2 seconds
@@ -221,7 +249,7 @@ CHANGE COLUMN excerpt description TEXT;</code></pre>
           } else {
             throw new Error(data.error || "Update failed");
           }
-        } catch (err) {
+        } catch (err: any) {
           console.error(err);
           btn.textContent = "Update Failed";
           btn.disabled = false;
@@ -243,8 +271,8 @@ CHANGE COLUMN excerpt description TEXT;</code></pre>
           </div>
         `;
 
-          if (typeof window.showToast === "function") {
-            window.showToast("error", "Update failed: " + err.message);
+          if (typeof (window as any).showToast === "function") {
+            (window as any).showToast("error", "Update failed: " + err.message);
           }
         }
       });

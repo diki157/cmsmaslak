@@ -1,0 +1,246 @@
+---
+import { getDB } from "@/lib/db";
+
+export interface Props {
+  autoplayInterval?: number;
+}
+
+const { autoplayInterval = 6000 } = Astro.props;
+
+const pool = await getDB();
+let finalSlides: any[] = [];
+
+try {
+  if (pool) {
+    const [rows]: any = await pool.query(
+      "SELECT * FROM carousels WHERE status = 'active' ORDER BY created_at DESC"
+    );
+    finalSlides = rows;
+  }
+} catch (e) {
+  console.error("Failed to fetch carousels", e);
+}
+
+// Fallback data if DB is empty
+if (finalSlides.length === 0) {
+  finalSlides = [
+    {
+      image: "/image/hero_section.png",
+      badges: "BPOM Tersertifikasi,Halal,ISO 9001",
+      title: "Wujudkan Brand Skincare Anda Bersama Partner Maklon Terpercaya",
+      description: "Dari formulasi, registrasi BPOM, hingga produk siap jual — Putikayo menangani seluruh proses produksi agar Anda fokus membangun brand.",
+      primary_button_text: "Konsultasi Gratis",
+      primary_button_link: "/kontak",
+      secondary_button_text: "Lihat Layanan",
+      secondary_button_link: "/layanan",
+      bottom_text: "Dipercaya brand skincare di seluruh Indonesia sejak 2010"
+    }
+  ];
+}
+---
+
+<section 
+  id="hero-carousel-section"
+  class="relative w-full min-h-[750px]  lg:min-h-[100vh] flex items-center overflow-hidden font-['Hanken_Grotesk',sans-serif]" 
+  data-interval={autoplayInterval}
+  aria-label="Hero Carousel"
+>
+  <!-- Slides Container -->
+  <div id="hero-track" class="absolute inset-0 w-full h-full  bg-[#0F172A]">
+    {finalSlides.map((slide, index) => {
+      // Parse badges
+      let badgeList: string[] = [];
+      if (typeof slide.badges === 'string' && slide.badges) {
+        badgeList = slide.badges.split(',');
+      }
+
+      // Parse buttons JSON if it exists, otherwise use primary/secondary
+      let buttons: any[] = [];
+      if (typeof slide.buttons === 'string' && slide.buttons) {
+        try {
+          buttons = JSON.parse(slide.buttons);
+        } catch(e) {}
+      }
+      if (buttons.length === 0) {
+        if (slide.primary_button_text) {
+          buttons.push({ text: slide.primary_button_text, link: slide.primary_button_link || '#', isPrimary: true });
+        }
+        if (slide.secondary_button_text) {
+          buttons.push({ text: slide.secondary_button_text, link: slide.secondary_button_link || '#', isOutline: true });
+        }
+      }
+
+      return (
+        <div 
+          class="hero-slide absolute inset-0 w-full h-full transition-opacity duration-1000 ease-in-out" 
+          style={{ opacity: index === 0 ? '1' : '0', zIndex: index === 0 ? '1' : '0' }}
+        >
+          <!-- Background Image with Lazy Load -->
+          <img
+            loading="lazy"
+            decoding="async"
+            src={slide.image}
+            alt={slide.title || "Background Carousel"}
+            class="absolute inset-0 w-full h-full object-cover object-top block z-[2]"
+          />
+
+          <!-- Gradient overlay -->
+          <div
+            aria-hidden="true"
+            class="absolute inset-0 z-[3]"
+            style="background: linear-gradient(to right, rgba(15,23,42,0.72) 0%, rgba(15,23,42,0.25) 100%);"
+          ></div>
+
+          <!-- Content -->
+          <div class="relative z-[4] max-w-[1200px] mx-auto px-8 py-12 md:py-20 w-full h-full flex flex-col justify-center">
+            <div class="max-w-[640px] flex flex-col gap-0">
+              <!-- Badges -->
+              {badgeList.length > 0 && (
+                <div class="flex flex-wrap gap-2 mb-7">
+                  {badgeList.map(label => (
+                    <span class="bg-white text-[#3E5C2B] text-[13px] font-bold px-3 py-1 rounded-md shadow-sm uppercase tracking-wide">
+                      {label.trim()}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              <!-- Title -->
+              <h1 class="text-[clamp(40px,4.5vw,56px)] leading-[1.1] font-bold tracking-tight text-white m-0 mb-6">
+                {slide.title}
+              </h1>
+
+              <!-- Subtitle -->
+              <p class="text-[18px] leading-[28px] font-normal text-white/90 m-0 mb-10">
+                {slide.description}
+              </p>
+
+              <!-- Buttons -->
+              <div class="flex flex-wrap gap-4 mb-6">
+                {buttons.map(btn => {
+                  if (btn.isOutline || btn.color === 'transparent') {
+                    return (
+                      <a href={btn.link} class="inline-flex items-center justify-center h-12 px-6 rounded-lg text-[15px] font-semibold cursor-pointer border-2 border-white/85 bg-transparent text-white transition-all duration-150 hover:bg-white/10 outline-none focus:ring-2 focus:ring-white/50 no-underline">
+                        {btn.text}
+                      </a>
+                    );
+                  } else {
+                    return (
+                      <a href={btn.link} class="inline-flex items-center justify-center h-12 px-6 rounded-lg text-[15px] font-semibold cursor-pointer border-none bg-[#507838] text-white transition-all duration-150 hover:bg-[#3E5C2B] outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#507838] no-underline">
+                        {btn.text}
+                      </a>
+                    );
+                  }
+                })}
+              </div>
+
+              <!-- Micro trust line -->
+              {slide.bottom_text && (
+                <p class="text-[14px] leading-[20px] font-medium text-white/70 m-0">
+                  {slide.bottom_text}
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    })}
+  </div>
+
+  <!-- Slide dots — bottom-left -->
+  <div class="absolute bottom-8 left-8 z-[4] flex gap-2 items-center">
+    {finalSlides.map((_, i) => (
+      <button
+        class={`hero-indicator h-2 rounded-full border-none cursor-pointer p-0 transition-all duration-300 ease-in-out ${i === 0 ? 'w-6 bg-white' : 'w-2 bg-white/40 hover:bg-white/70'}`}
+        data-index={i}
+        aria-label={`Go to slide ${i + 1}`}
+      ></button>
+    ))}
+  </div>
+
+  <!-- Stat card — bottom-right -->
+  <div class="absolute bottom-8 right-8 z-[4] bg-white rounded-xl shadow-[0_4px_20px_rgba(0,0,0,0.18)] px-6 py-4 min-w-[220px] hidden md:block">
+    <div class="text-[28px] leading-[36px] font-bold text-[#507838] mb-1">
+      250.000+ pcs
+    </div>
+    <div class="text-[13px] leading-[18px] font-medium text-[#6B7280]">
+      / bulan — Kapasitas Produksi
+    </div>
+  </div>
+</section>
+
+<script>
+  function setupHeroCarousel() {
+    const section = document.getElementById('hero-carousel-section');
+    if (!section) return;
+
+    if (section.hasAttribute('data-initialized')) return;
+    section.setAttribute('data-initialized', 'true');
+
+    const slides = document.querySelectorAll('.hero-slide');
+    const indicators = document.querySelectorAll('.hero-indicator');
+    const intervalTime = parseInt(section.getAttribute('data-interval') || '6000');
+    
+    if (slides.length <= 1) return; // No need to slide if only 1 slide
+
+    let currentIndex = 0;
+    let timer: ReturnType<typeof setInterval>;
+
+    function goToSlide(index: number) {
+      // Hide current
+      (slides[currentIndex] as HTMLElement).style.opacity = '0';
+      (slides[currentIndex] as HTMLElement).style.zIndex = '0';
+      indicators[currentIndex].className = 'hero-indicator h-2 rounded-full border-none cursor-pointer p-0 transition-all duration-300 ease-in-out w-2 bg-white/40 hover:bg-white/70';
+
+      // Update index
+      currentIndex = index;
+
+      // Show new
+      (slides[currentIndex] as HTMLElement).style.opacity = '1';
+      (slides[currentIndex] as HTMLElement).style.zIndex = '1';
+      indicators[currentIndex].className = 'hero-indicator h-2 rounded-full border-none cursor-pointer p-0 transition-all duration-300 ease-in-out w-6 bg-white';
+    }
+
+    function nextSlide() {
+      const next = (currentIndex + 1) % slides.length;
+      goToSlide(next);
+    }
+
+    function startTimer() {
+      stopTimer();
+      timer = setInterval(nextSlide, intervalTime);
+    }
+
+    function stopTimer() {
+      if (timer) clearInterval(timer);
+    }
+
+    indicators.forEach((indicator) => {
+      indicator.addEventListener('click', (e) => {
+        const target = e.currentTarget as HTMLElement;
+        const index = parseInt(target.getAttribute('data-index') || '0');
+        if (index !== currentIndex) {
+          goToSlide(index);
+          startTimer();
+        }
+      });
+    });
+
+    // Pause on hover
+    section.addEventListener('mouseenter', stopTimer);
+    section.addEventListener('mouseleave', startTimer);
+    section.addEventListener('touchstart', stopTimer, { passive: true });
+    section.addEventListener('touchend', startTimer, { passive: true });
+
+    startTimer();
+  }
+
+  // Astro View Transitions support
+  document.addEventListener('astro:page-load', setupHeroCarousel);
+  
+  if (document.readyState === 'complete' || document.readyState === 'interactive') {
+    setupHeroCarousel();
+  } else {
+    document.addEventListener('DOMContentLoaded', setupHeroCarousel);
+  }
+</script>

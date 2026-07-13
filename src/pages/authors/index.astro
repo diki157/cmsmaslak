@@ -20,7 +20,7 @@ if (pool) {
   try {
     // Get total count
     const [countRows] = await pool.query(
-      "SELECT COUNT(*) as total FROM authors"
+      "SELECT COUNT(*) as total FROM authors WHERE status = 'active'"
     );
     totalAuthors = countRows[0].total;
     totalPages = Math.ceil(totalAuthors / itemsPerPage);
@@ -32,6 +32,7 @@ if (pool) {
         COUNT(articles.id) as article_count
        FROM authors
        LEFT JOIN articles ON articles.author_id = authors.id AND articles.status = 'published'
+       WHERE authors.status = 'active'
        GROUP BY authors.id
        ORDER BY article_count DESC, authors.name ASC
        LIMIT ? OFFSET ?`,
@@ -44,7 +45,7 @@ if (pool) {
 }
 
 // Helper function to build pagination URL
-function getPageUrl(page) {
+function getPageUrl(page: number) {
   const newUrl = new URL(url.toString());
   newUrl.searchParams.set("page", page.toString());
   return newUrl.pathname + newUrl.search;
@@ -66,7 +67,7 @@ function getPageUrl(page) {
       authors.length > 0 ? (
         <>
           <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 mb-8">
-            {authors.map((author) => (
+            {authors.map((author: any) => (
               <a
                 href={`/author/${author.id}`}
                 class="group bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-xl p-6 shadow-sm hover:shadow-lg transition-all flex flex-col items-center text-center"

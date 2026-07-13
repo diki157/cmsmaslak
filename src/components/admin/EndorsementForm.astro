@@ -1,0 +1,278 @@
+---
+import Card from "@/components/ui/Card.astro";
+import CardHeader from "@/components/ui/CardHeader.astro";
+import CardTitle from "@/components/ui/CardTitle.astro";
+import CardContent from "@/components/ui/CardContent.astro";
+import Label from "@/components/ui/Label.astro";
+import Input from "@/components/ui/Input.astro";
+import Select from "@/components/ui/Select.astro";
+import Button from "@/components/ui/Button.astro";
+
+const { endorsement = null } = Astro.props;
+const isEdit = !!endorsement;
+---
+
+<form
+  id="endorsement-form"
+  class="space-y-6"
+  data-existing-image={endorsement?.image || ""}
+>
+  <Card>
+    <CardHeader>
+      <CardTitle
+        >{isEdit ? "Edit Endorsement" : "Create New Endorsement"}</CardTitle
+      >
+    </CardHeader>
+    <CardContent class="space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="space-y-2">
+          <Label htmlFor="name">Endorsement Name *</Label>
+          <Input
+            id="name"
+            name="name"
+            value={endorsement?.name || ""}
+            placeholder="e.g. Endorse Product A"
+            required
+          />
+        </div>
+        <div class="space-y-2">
+          <Label htmlFor="position">Position *</Label>
+          <Select id="position" name="position" required>
+            <option
+              value="home_top"
+              selected={endorsement?.position === "home_top"}
+              >Home - Atas (Featured)</option
+            >
+            <option
+              value="home_middle"
+              selected={endorsement?.position === "home_middle"}
+              >Home - Tengah</option
+            >
+            <option
+              value="home_bottom"
+              selected={endorsement?.position === "home_bottom"}
+              >Home - Bawah</option
+            >
+            <option
+              value="article_top"
+              selected={endorsement?.position === "article_top"}
+              >Artikel - Atas Konten</option
+            >
+            <option
+              value="article_middle"
+              selected={endorsement?.position === "article_middle"}
+              >Artikel - Tengah Konten</option
+            >
+            <option
+              value="article_bottom"
+              selected={endorsement?.position === "article_bottom"}
+              >Artikel - Bawah Konten</option
+            >
+            <option
+              value="page_top"
+              selected={endorsement?.position === "page_top"}
+              >Halaman - Atas Konten</option
+            >
+            <option
+              value="page_bottom"
+              selected={endorsement?.position === "page_bottom"}
+              >Halaman - Bawah Konten</option
+            >
+            <option
+              value="sidebar"
+              selected={endorsement?.position === "sidebar"}
+              >Sidebar (Global)</option
+            >
+          </Select>
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <Label htmlFor="link">Redirect Link (URL)</Label>
+        <Input
+          id="link"
+          name="link"
+          type="url"
+          value={endorsement?.link || ""}
+          placeholder="https://..."
+        />
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="space-y-2">
+          <Label htmlFor="image-upload">Endorsement Banner Image</Label>
+          <Input type="file" id="image-upload" accept="image/*" />
+          <p class="text-[10px] text-muted-foreground">
+            Will be converted to optimized AVIF automatically.
+          </p>
+
+          <div
+            id="image-preview-container"
+            class={`mt-4 border rounded-lg p-2 bg-muted/30 ${endorsement?.image ? "" : "hidden"}`}
+          >
+            <img
+              id="image-preview"
+              src={endorsement?.image || ""}
+              class="max-h-40 mx-auto rounded"
+            />
+          </div>
+        </div>
+
+        <div class="space-y-4 border rounded-lg p-4 bg-muted/10">
+          <Label class="text-base font-bold">Display Visibility</Label>
+          <div class="space-y-3">
+            <label class="flex items-center gap-3 cursor-pointer group">
+              <input
+                type="checkbox"
+                id="show_home"
+                name="show_home"
+                checked={endorsement?.show_home}
+                class="w-5 h-5 rounded border-input text-primary focus:ring-primary"
+              />
+              <span
+                class="text-sm font-medium group-hover:text-primary transition-colors"
+                >Tampilkan di Homepage</span
+              >
+            </label>
+            <label class="flex items-center gap-3 cursor-pointer group">
+              <input
+                type="checkbox"
+                id="show_article"
+                name="show_article"
+                checked={endorsement?.show_article}
+                class="w-5 h-5 rounded border-input text-primary focus:ring-primary"
+              />
+              <span
+                class="text-sm font-medium group-hover:text-primary transition-colors"
+                >Tampilkan di Setiap Artikel</span
+              >
+            </label>
+            <label class="flex items-center gap-3 cursor-pointer group">
+              <input
+                type="checkbox"
+                id="show_page"
+                name="show_page"
+                checked={endorsement?.show_page}
+                class="w-5 h-5 rounded border-input text-primary focus:ring-primary"
+              />
+              <span
+                class="text-sm font-medium group-hover:text-primary transition-colors"
+                >Tampilkan di Halaman Statis</span
+              >
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="space-y-2 pt-4">
+        <Label>Status</Label>
+        <div class="flex items-center gap-3">
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input
+              type="checkbox"
+              id="status-toggle"
+              class="sr-only peer"
+              checked={!endorsement || endorsement.status === "active"}
+            />
+            <div
+              class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-green-600"
+            >
+            </div>
+          </label>
+          <span id="status-label" class="text-sm font-medium">
+            {
+              !endorsement || endorsement.status === "active"
+                ? "Active"
+                : "Inactive"
+            }
+          </span>
+        </div>
+      </div>
+
+      <div class="pt-6 border-t">
+        <Button type="submit" class="w-full md:w-auto min-w-[150px]">
+          {isEdit ? "Update Endorsement" : "Save Endorsement"}
+        </Button>
+      </div>
+    </CardContent>
+  </Card>
+</form>
+
+<script is:inline src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script define:vars={{ isEdit, endorsement }}>
+  document.addEventListener("DOMContentLoaded", () => {
+    const form = document.getElementById("endorsement-form");
+    const statusToggle = document.getElementById("status-toggle");
+    const statusLabel = document.getElementById("status-label");
+    const imageUpload = document.getElementById("image-upload");
+    const imagePreview = document.getElementById("image-preview");
+    const imagePreviewContainer = document.getElementById(
+      "image-preview-container"
+    );
+
+    let imageBase64 = form.dataset.existingImage || "";
+
+    // Image preview logic
+    imageUpload?.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          imageBase64 = event.target.result;
+          imagePreview.src = imageBase64;
+          imagePreviewContainer.classList.remove("hidden");
+        };
+        reader.readAsDataURL(file);
+      }
+    });
+
+    statusToggle.addEventListener("change", (e) => {
+      statusLabel.textContent = e.target.checked ? "Active" : "Inactive";
+    });
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const formData = new FormData(form);
+      const data = {
+        name: formData.get("name"),
+        position: formData.get("position"),
+        link: formData.get("link"),
+        show_home: document.getElementById("show_home").checked,
+        show_article: document.getElementById("show_article").checked,
+        show_page: document.getElementById("show_page").checked,
+        status: statusToggle.checked ? "active" : "inactive",
+        image: imageBase64,
+      };
+
+      if (isEdit && endorsement) {
+        data.id = endorsement.id;
+      }
+
+      try {
+        const res = await fetch("/api/endorsements", {
+          method: isEdit ? "PUT" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data),
+        });
+
+        if (res.ok) {
+          Swal.fire({
+            icon: "success",
+            title: "Success",
+            text: "Endorsement saved successfully",
+            timer: 1500,
+            showConfirmButton: false,
+          }).then(() => {
+            window.location.href = "/admin/endorsements";
+          });
+        } else {
+          const result = await res.json();
+          Swal.fire("Error", result.error || "Failed to save", "error");
+        }
+      } catch (err) {
+        Swal.fire("Error", "Network error", "error");
+      }
+    });
+  });
+</script>

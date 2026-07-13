@@ -31,16 +31,16 @@ if (pool) {
   <!-- Top Social Bar -->
 
   <Topnavbar />
-  <div class="w-full mx-auto lg:px-20 px-5">
+  <div class="w-full mx-auto lg:px-14 px-5 relative">
     <div
-      class="flex items-center justify-between border-b-[1px] border-b-white pb-2 py-4"
+      class="flex lg:mx-20 items-center justify-between border-b-[1px] border-b-white pb-2 py-4"
     >
       <!-- Logo -->
-      <div class="flex items-center gap-12">
+      <div class="flex items-center gap-8">
         <a href="/" class="flex items-center gap-3">
           {
             logoUrl && (
-              <img src={logoUrl} alt={siteTitle} class="lg:h-[70px] h-16" />
+              <img src={logoUrl} alt={siteTitle} class="lg:h-10 h-16" />
             )
           }
           {
@@ -52,13 +52,13 @@ if (pool) {
           }
         </a>
         <!-- Navigation -->
-        <nav class="hidden lg:flex gap-4 items-center">
+        <nav class="hidden lg:flex gap-2 items-center">
           {
             menuItems.map((item) => (
-              <div class="group relative">
+              <div class="group">
                 <a
                   href={item.url}
-                  class="nav-link flex items-center gap-1 text-gray-50 active:text-[#41317D] hover:bg-[#41317D] hover:!text-white transition-colors font-bold uppercase tracking-wide text-[12px] p-1"
+                  class="nav-link flex items-center gap-1 text-gray-50 active:text-[#41317D] hover:bg-[#41317D] hover:!text-white transition-colors font-bold uppercase tracking-wide text-[12px] p-1 whitespace-nowrap"
                 >
                   {item.label}
                   {item.children && item.children.length > 0 && (
@@ -81,7 +81,7 @@ if (pool) {
 
                 {/* Mega Menu Dropdown */}
                 {item.children && item.children.length > 0 && (
-                  <div class="absolute top-full left-0 w-[900px] bg-blue-50 dark:bg-gray-900 shadow-xl border-t-4 border-[#41317D] opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 -translate-x-1/4 z-50 rounded-b-lg overflow-hidden mega-menu-container">
+                  <div class="absolute top-full left-1/2 -translate-x-1/2 w-[1100px] max-w-[80vw] bg-blue-50 dark:bg-gray-900 shadow-xl border-t-4 border-[#41317D] opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-50 rounded-b-lg overflow-hidden mega-menu-container">
                     <div class="flex">
                       {/* Left Sidebar: Submenus */}
                       <div class="w-1/4 bg-gray-50 dark:bg-gray-800 p-4 border-r dark:border-gray-700 submenu-sidebar transition-all duration-300">
@@ -111,77 +111,90 @@ if (pool) {
                       </div>
 
                       {/* Right Content: Articles Grid */}
-                      <div class="w-3/4 p-6 articles-grid-container transition-all duration-300">
+                      <div class="w-3/4 p-6 articles-grid-container transition-all duration-300 min-h-[350px] flex flex-col justify-center">
                         <div
-                          class="mega-menu-slider relative group/slider"
+                          class="mega-menu-slider relative group/slider h-full"
                           data-category={item.url.split("/").pop()}
                         >
-                          <div class="overflow-hidden">
-                            <div class="flex transition-transform duration-300 ease-in-out slider-track gap-4">
-                              {recentArticles.map((article) => (
-                                <div
-                                  class="w-[calc(33.333%-11px)] flex-shrink-0 article-card-wrapper"
-                                  data-category-slug={article.category_slug}
-                                >
-                                  <a
-                                    href={`/article/${article.slug}`}
-                                    class="block group/article"
-                                  >
-                                    <div class="aspect-video rounded-lg overflow-hidden mb-3 bg-gray-200 dark:bg-gray-800 relative">
-                                      {article.featured_image ? (
-                                        <img
-                                          src={article.featured_image}
-                                          alt={article.title}
-                                          class="w-full h-full object-cover group-hover/article:scale-105 transition-transform duration-500"
-                                        />
-                                      ) : (
-                                        <div class="flex items-center justify-center h-full text-gray-400 text-xs">
-                                          No Image
+                          {recentArticles.length > 0 ? (
+                            <>
+                              <div class="overflow-hidden">
+                                <div class="flex transition-transform duration-300 ease-in-out slider-track gap-4">
+                                  {recentArticles.map((article) => (
+                                    <div
+                                      class="w-[calc(33.333%-11px)] flex-shrink-0 article-card-wrapper"
+                                      data-category-slug={article.category_slug}
+                                    >
+                                      <a
+                                        href={`/article/${article.slug}`}
+                                        class="block group/article"
+                                      >
+                                        <div class="aspect-video rounded-lg overflow-hidden mb-3 bg-gray-200 dark:bg-gray-800 relative">
+                                          {article.featured_image ? (
+                                            <img
+                                              src={article.featured_image}
+                                              alt={article.title}
+                                              class="w-full h-full object-cover group-hover/article:scale-105 transition-transform duration-500"
+                                            />
+                                          ) : (
+                                            <div class="flex items-center justify-center h-full text-gray-400 text-xs">
+                                              No Image
+                                            </div>
+                                          )}
                                         </div>
-                                      )}
+                                        <h4 class="font-bold text-sm line-clamp-2 hover:text-[#41317D] transition-colors mb-1">
+                                          {article.title}
+                                        </h4>
+                                      </a>
                                     </div>
-                                    <h4 class="font-bold text-sm line-clamp-2 group-hover/article:text-primary transition-colors mb-1">
-                                      {article.title}
-                                    </h4>
-                                  </a>
+                                  ))}
                                 </div>
-                              ))}
-                            </div>
-                          </div>
+                              </div>
 
-                          {/* Pagination Controls */}
-                          <div class="flex gap-2 mt-4">
-                            <button class="prev-btn p-1 rounded bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 transition-colors disabled:opacity-50">
-                              <svg
-                                xmlns="http://www.w3.org/2000/svg"
-                                width="16"
-                                height="16"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="2"
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                              >
-                                <path d="m15 18-6-6 6-6" />
-                              </svg>
-                            </button>
-                            <button class="next-btn p-1 rounded bg-[#41317D] text-white hover:bg-[#41317D]/90 transition-colors disabled:opacity-50">
-                              <svg
-                                xmlns="http://www.w3.org/2000/svg"
-                                width="16"
-                                height="16"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="2"
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                              >
-                                <path d="m9 18 6-6-6-6" />
-                              </svg>
-                            </button>
-                          </div>
+                              {/* Empty State for Filtered View (handled by JS but initial check) */}
+                              <div class="empty-state hidden absolute inset-0 flex items-center justify-center text-gray-400 font-medium">
+                                Tidak ada article
+                              </div>
+
+                              {/* Pagination Controls */}
+                              <div class="slider-controls flex gap-2 mt-4">
+                                <button class="prev-btn p-1 rounded bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 transition-colors disabled:opacity-50">
+                                  <svg
+                                    xmlns="http://www.w3.org/2000/svg"
+                                    width="16"
+                                    height="16"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="2"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                  >
+                                    <path d="m15 18-6-6 6-6" />
+                                  </svg>
+                                </button>
+                                <button class="next-btn p-1 rounded bg-[#41317D] text-white hover:bg-[#41317D]/90 transition-colors disabled:opacity-50">
+                                  <svg
+                                    xmlns="http://www.w3.org/2000/svg"
+                                    width="16"
+                                    height="16"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="2"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                  >
+                                    <path d="m9 18 6-6-6-6" />
+                                  </svg>
+                                </button>
+                              </div>
+                            </>
+                          ) : (
+                            <div class="flex items-center justify-center h-full text-gray-400 font-medium py-20">
+                              Tidak ada article
+                            </div>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -252,6 +265,24 @@ if (pool) {
         const totalItems = visibleCards.length;
         const maxIndex = Math.max(0, Math.ceil(totalItems / itemsPerView) - 1);
 
+        // Handle empty state visibility
+        const emptyState = menu.querySelector(".empty-state") as HTMLElement;
+        const sliderControls = menu.querySelector(
+          ".slider-controls",
+        ) as HTMLElement;
+
+        if (totalItems === 0) {
+          if (emptyState) emptyState.classList.remove("hidden");
+          if (sliderTrack) (sliderTrack as HTMLElement).classList.add("hidden");
+          if (sliderControls) sliderControls.classList.add("hidden");
+          return;
+        } else {
+          if (emptyState) emptyState.classList.add("hidden");
+          if (sliderTrack)
+            (sliderTrack as HTMLElement).classList.remove("hidden");
+          if (sliderControls) sliderControls.classList.remove("hidden");
+        }
+
         // Clamp index
         if (currentIndex > maxIndex) currentIndex = maxIndex;
 
@@ -286,7 +317,7 @@ if (pool) {
           const totalItems = visibleCards.length;
           const maxIndex = Math.max(
             0,
-            Math.ceil(totalItems / itemsPerView) - 1
+            Math.ceil(totalItems / itemsPerView) - 1,
           );
 
           if (currentIndex < maxIndex) {
@@ -389,7 +420,7 @@ if (pool) {
             "bg-[#2D1B69]",
             "shadow-sm",
             "border-b",
-            "border-purple-800"
+            "border-purple-800",
           );
           header.classList.remove("bg-transparent", "bg-white");
 
@@ -400,7 +431,7 @@ if (pool) {
               "bg-white",
               "text-gray-900",
               "border-b-2",
-              "border-b-white"
+              "border-b-white",
             );
             socialBar.classList.add("bg-[#2D1B69]", "text-white");
           }
@@ -453,7 +484,7 @@ if (pool) {
           header.classList.remove(
             "bg-transparent",
             "bg-purple-800",
-            "border-purple-800"
+            "border-purple-800",
           );
 
           // Social bar: white with dark text
@@ -461,7 +492,7 @@ if (pool) {
             socialBar.classList.remove(
               "bg-transparent",
               "text-white",
-              "bg-[#2D1B69]"
+              "bg-[#2D1B69]",
             );
             socialBar.classList.add("bg-white", "text-gray-900");
           }
@@ -516,7 +547,7 @@ if (pool) {
           "bg-[#2D1B69]",
           "shadow-sm",
           "border-b",
-          "border-purple-800"
+          "border-purple-800",
         );
         header.classList.add("bg-transparent");
 
@@ -525,7 +556,7 @@ if (pool) {
           socialBar.classList.remove(
             "bg-white",
             "text-gray-900",
-            "bg-[#2D1B69]"
+            "bg-[#2D1B69]",
           );
           socialBar.classList.add("bg-transparent", "text-white");
         }

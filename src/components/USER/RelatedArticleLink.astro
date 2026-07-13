@@ -15,15 +15,17 @@ const variantClasses = {
 };
 ---
 
-<div class={`my-6 rounded-lg ${variantClasses[variant]}`}>
+<div class={`my-6 rounded-lg baca-juga ${variantClasses[variant]}`}>
   <p
-    class="text-lg lg:text-4xl text-gray-800 dark:text-gray-400 font-medium mb-1"
+    class="text-lg lg:text-4xl font-medium mb-1"
+    style="color: #f97316 !important; text-decoration: none !important;"
   >
     📖 Baca Juga:
   </p>
   <a
     href={`/article/${slug}`}
-    class="text-primary hover:text-primary/80 font-semibold text-lg lg:text-4xl hover:underline transition-all inline-flex items-center gap-2 group"
+    class="font-semibold text-lg lg:text-4xl transition-all inline-flex items-center gap-2 group"
+    style="color: #f97316 !important; text-decoration: none !important;"
   >
     {title}
     <svg

@@ -1,0 +1,16 @@
+version: "3.8"
+
+services:
+  cms:
+    image: sinar12/dev-cmspky-fe:latest # Ganti dengan nama image Anda
+    container_name: cmspky
+    restart: always
+    ports:
+      - "3001:3001"
+    env_file:
+      - .env
+    volumes:
+      - cms_uploads:/app/public/uploads
+
+volumes:
+  cms_uploads:

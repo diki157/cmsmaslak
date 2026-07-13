@@ -1,5 +1,6 @@
 ---
 import MainLayout from "@/layouts/MainLayout.astro";
+import EndorsementBanner from "@/components/EndorsementBanner.astro";
 import { getDB } from "@/lib/db";
 
 const { slug } = Astro.params;
@@ -7,6 +8,7 @@ const { slug } = Astro.params;
 const pool = await getDB();
 let page = null;
 let blocks = [];
+let endorsements: any[] = [];
 
 if (pool && slug) {
   const [rows] = await pool.query("SELECT * FROM pages WHERE slug = ?", [slug]);
@@ -18,6 +20,12 @@ if (pool && slug) {
       console.error("Error parsing page content:", e);
     }
   }
+
+  // Get active Endorsements for pages
+  const [endorsementData] = await pool.query(
+    "SELECT * FROM endorsements WHERE status = 'active' AND show_page = 1"
+  );
+  endorsements = endorsementData as any[];
 }
 
 if (!page) {
@@ -26,23 +34,41 @@ if (!page) {
 
 // Function to render blocks recursively
 function renderBlock(block: any): string {
-  const style = `width: ${block.data.width || "100%"}; height: ${block.data.height || "auto"};`;
+  if (!block || !block.data) return "";
+  const style = `
+    width: ${block.data.width || "100%"}; 
+    height: ${block.data.height || "auto"};
+    ${block.data.paddingTop ? `padding-top: ${block.data.paddingTop};` : ""}
+    ${block.data.paddingBottom ? `padding-bottom: ${block.data.paddingBottom};` : ""}
+    ${block.data.paddingLeft ? `padding-left: ${block.data.paddingLeft};` : ""}
+    ${block.data.paddingRight ? `padding-right: ${block.data.paddingRight};` : ""}
+  `;
 
   switch (block.type) {
     case "heading":
-      return `<h2 class="text-3xl font-bold" style="${style}">${block.data.text || ""}</h2>`;
+      const level = block.data.level || "h2";
+      const headingStyle = `
+        ${style}
+        font-size: ${block.data.fontSize || "inherit"};
+        color: ${block.data.color || "inherit"};
+        background-color: ${block.data.bgColor || "transparent"};
+        font-weight: ${block.data.fontWeight || "bold"};
+        font-style: ${block.data.fontStyle || "normal"};
+        text-align: ${block.data.textAlign || "left"};
+      `;
+      return `<${level} style="${headingStyle}">${block.data.text || ""}</${level}>`;
 
     case "text":
       return `<div class="prose max-w-none" style="${style}">${block.data.text || ""}</div>`;
 
     case "image":
       return block.data.url
-        ? `<img src="${block.data.url}" alt="${block.data.alt || ""}" class="rounded-lg" style="${style} object-fit: ${block.data.objectFit || "cover"};" />`
+        ? `<img loading="lazy" src="${block.data.url}" alt="${block.data.alt || ""}" class="rounded-lg" style="${style} object-fit: ${block.data.objectFit || "cover"};" />`
         : "";
 
     case "button":
       const btnStyle = `background-color: ${block.data.color || "#3b82f6"}; color: ${block.data.textColor || "#ffffff"}; font-size: ${block.data.fontSize || 16}px;`;
-      return `<a href="${block.data.url || "#"}" class="inline-block px-6 py-2 rounded-lg font-medium hover:opacity-90" style="${btnStyle}">${block.data.text || "Click Me"}</a>`;
+      return `<div style="${style}"><a href="${block.data.url || "#"}" class="inline-block px-6 py-2 rounded-lg font-medium hover:opacity-90" style="${btnStyle}">${block.data.text || "Click Me"}</a></div>`;
 
     case "spacer":
       return `<div style="${style}"></div>`;
@@ -50,15 +76,13 @@ function renderBlock(block: any): string {
     case "columns":
       const colCount = parseInt(block.data.count) || 2;
       const colStyle = `
-        display: grid;
-        grid-template-columns: repeat(${colCount}, minmax(0, 1fr));
-        gap: 1rem;
+        --col-count: ${colCount};
         ${block.data.bgColor ? `background-color: ${block.data.bgColor};` : ""}
-        ${block.data.borderStyle && block.data.borderStyle !== "none" ? `border-style: ${block.data.borderStyle}; border-width: ${block.data.borderWidth || 1}px; border-color: ${block.data.borderColor || "#e5e7eb"};` : ""}
+        ${block.data.borderEnabled ? `border: ${block.data.borderWidth || 1}px ${block.data.borderStyle || "solid"} ${block.data.borderColor || "#e5e7eb"};` : ""}
         ${block.data.alignItems ? `align-items: ${block.data.alignItems};` : ""}
         ${style}
       `;
-      let colsHtml = `<div style="${colStyle}">`;
+      let colsHtml = `<div class="dynamic-grid" style="${colStyle}">`;
       for (let i = 0; i < colCount; i++) {
         const slotBlocks = block.data.slots?.[i] || [];
         colsHtml += `<div>${slotBlocks.map(renderBlock).join("")}</div>`;
@@ -73,7 +97,7 @@ function renderBlock(block: any): string {
         flex-direction: column;
         gap: 1rem;
         ${block.data.bgColor ? `background-color: ${block.data.bgColor};` : ""}
-        ${block.data.borderStyle && block.data.borderStyle !== "none" ? `border-style: ${block.data.borderStyle}; border-width: ${block.data.borderWidth || 1}px; border-color: ${block.data.borderColor || "#e5e7eb"};` : ""}
+        ${block.data.borderEnabled ? `border: ${block.data.borderWidth || 1}px ${block.data.borderStyle || "solid"} ${block.data.borderColor || "#e5e7eb"};` : ""}
         ${block.data.justifyContent ? `justify-content: ${block.data.justifyContent};` : ""}
         ${style}
       `;
@@ -85,6 +109,118 @@ function renderBlock(block: any): string {
       rowsHtml += "</div>";
       return rowsHtml;
 
+    case "featured":
+      const isFEBorder =
+        block.data.borderEnabled === true ||
+        block.data.borderEnabled === "true" ||
+        String(block.data.borderEnabled) === "1";
+      const isFEBg =
+        block.data.backgroundEnabled === true ||
+        block.data.backgroundEnabled === "true" ||
+        String(block.data.backgroundEnabled) === "1";
+
+      const borderSetting = isFEBorder
+        ? `border:${block.data.borderWidth || 4}px ${block.data.borderStyle || "solid"} ${block.data.borderColor || "#f3f4f6"} !important;`
+        : "border:none !important;border-width:0 !important;box-shadow:none !important;outline:none !important;";
+
+      const bgColorSetting = isFEBg
+        ? `background-color:${block.data.backgroundColor || "#f9fafb"} !important;`
+        : "background-color:transparent !important;";
+
+      const shape = block.data.shape || "circle";
+      let radius = "50%";
+      if (shape === "square") radius = "0px";
+      else if (shape === "rounded")
+        radius = (block.data.borderRadius || 16) + "px";
+
+      const imageContainerStyle = `width:${block.data.imageSize || "128px"};height:${block.data.imageSize || "128px"};border-radius:${radius};${borderSetting}${bgColorSetting}padding:0 !important;margin:0 0 1rem 0 !important;`;
+
+      const linksHtml = (block.data.links || [])
+        .map((link: any) => {
+          let iconSvg =
+            '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path></svg>';
+          if (link.icon === "instagram")
+            iconSvg =
+              '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 2h10a5 5 0 015 5v10a5 5 0 01-5 5H7a5 5 0 01-5-5V7a5 5 0 01-5-5V7a5 5 0 01-5-5V7a5 5 0 015-5z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11.37A4 4 0 1112.63 8 4 4 0 0116 11.37zM17.5 6.5h.01"></path></svg>';
+          else if (link.icon === "facebook")
+            iconSvg =
+              '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 2h-3a5 5 0 00-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 011-1h3z"></path></svg>';
+          return `<a href="${link.url || "#"}" class="p-1.5 bg-gray-100 hover:bg-gray-200 rounded text-gray-600 transition-colors">${iconSvg}</a>`;
+        })
+        .join("");
+
+      const isCardBorder =
+        block.data.cardBorderEnabled === true ||
+        block.data.cardBorderEnabled === "true";
+      const cardBorderStyle = isCardBorder
+        ? `border: ${block.data.cardBorderWidth || 1}px ${block.data.cardBorderStyle || "solid"} ${block.data.cardBorderColor || "#e5e7eb"}; border-radius: ${block.data.cardRadius || 0}px;`
+        : "";
+
+      return `
+        <div class="flex flex-col items-center text-center p-4 transition-all" style="${cardBorderStyle} ${style}">
+          <div class="featured-img-container overflow-hidden mb-4 flex items-center justify-center p-0 m-0" style="${imageContainerStyle}background-clip:padding-box !important;">
+            ${block.data.imageUrl ? `<img loading="lazy" src="${block.data.imageUrl}" alt="${block.data.title || ""}" class="w-full h-full object-cover p-0 m-0 border-0" style="border:none !important;box-shadow:none !important;" />` : `<svg class="w-12 h-12 text-gray-300 p-0 m-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>`}
+          </div>
+          <h3 class="font-bold text-gray-900 mb-1" style="font-size:${block.data.titleSize || "18px"}">${block.data.title || ""}</h3>
+          <p class="text-gray-500 mb-3" style="font-size:${block.data.subtitleSize || "12px"}">${block.data.subtitle || ""}</p>
+          <div class="flex gap-3 justify-center">${linksHtml}</div>
+        </div>`;
+
+    case "card":
+      const d = block.data;
+      let cardStyle = "";
+
+      if (d.backgroundEnabled) {
+        if (d.backgroundType === "gradient") {
+          cardStyle += `background: ${d.gradient || "linear-gradient(45deg, #3b82f6, #8b5cf6)"}; `;
+        } else if (d.backgroundType === "image") {
+          cardStyle += `background-image: url('${d.bgImageUrl}'); background-size: cover; background-position: center; `;
+        } else {
+          cardStyle += `background-color: ${d.bgColor || "#ffffff"}; `;
+        }
+      }
+
+      if (d.borderEnabled) {
+        cardStyle += `border: ${d.borderWidth || 1}px ${d.borderStyle || "solid"} ${d.borderColor || "#e5e7eb"}; `;
+      }
+
+      if (d.shadowEnabled) {
+        cardStyle += `box-shadow: ${d.shadowDistance || 0}px ${d.shadowDistance || 4}px ${d.shadowBlur || 10}px ${d.shadowSpread || 0}px ${d.shadowColor || "rgba(0,0,0,0.1)"}; `;
+      }
+
+      cardStyle += `border-radius: ${d.borderRadius || 0}px; `;
+      cardStyle += style;
+
+      const contentHtml =
+        d.slots && d.slots[0]
+          ? d.slots[0].map((b) => renderBlock(b)).join("")
+          : "";
+
+      return `<div class="card-component overflow-hidden" style="${cardStyle}">${contentHtml}</div>`;
+
+    case "accordion":
+      return `
+        <div class="space-y-4 w-full" style="${style}">
+          ${(block.data.items || [])
+            .map(
+              (item: any) => `
+            <details class="group border dark:border-slate-800 rounded-xl bg-white dark:bg-slate-900 overflow-hidden shadow-sm transition-all hover:border-primary/30">
+              <summary class="flex items-center justify-between p-4 cursor-pointer list-none font-bold text-slate-800 dark:text-slate-100">
+                <span>${item.title || "Accordion Title"}</span>
+                <svg class="w-5 h-5 text-slate-400 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                </svg>
+              </summary>
+              <div class="p-4 pt-0 text-slate-600 dark:text-slate-400 prose dark:prose-invert prose-slate max-w-none border-t dark:border-slate-800 border-slate-50 mt-2">
+                ${item.text || ""}
+              </div>
+            </details>
+          `
+            )
+            .join("")}
+        </div>
+      `;
+
     default:
       return "";
   }
@@ -92,37 +228,84 @@ function renderBlock(block: any): string {
 ---
 
 <MainLayout title={page.title}>
-  <!-- Hero Section with Background Cover -->
-  {page.thumbnail && (
-    <div class="relative h-[400px] md:h-[500px] w-full overflow-hidden">
-      <!-- Background Image -->
-      <div
-        class="absolute inset-0 bg-cover bg-center bg-no-repeat"
-        style={`background-image: url('${page.thumbnail}');`}
-      >
-        <!-- Gradient Overlay: Blue to Purple with Opacity -->
-        <div class="absolute inset-0 bg-gradient-to-b from-[#5B5C9D]/80 to-[#6B6DAD]/80"></div>
-      </div>
+  {/* Hero Section with Background Cover */}
+  {
+    page.thumbnail && (
+      <div class="relative h-[400px] md:h-[500px] w-full overflow-hidden">
+        {/* Background Image */}
+        <div
+          class="absolute inset-0 bg-cover bg-center bg-no-repeat"
+          style={`background-image: url('${page.thumbnail}');`}
+        >
+          {/* Gradient Overlay: Blue to Purple with Opacity */}
+          <div class="absolute inset-0 bg-gradient-to-b from-[#5B5C9D]/80 to-[#6B6DAD]/80" />
+        </div>
 
-      <!-- Content -->
-      <div class="relative z-10 h-full flex items-center justify-center">
-        <div class="text-center px-4 max-w-4xl mx-auto">
-          <h1 class="text-4xl md:text-6xl font-bold text-white mb-4 drop-shadow-lg">
-            {page.title}
-          </h1>
-          {page.meta_description && (
-            <p class="text-lg md:text-xl text-white/90 drop-shadow-md">
-              {page.meta_description}
-            </p>
-          )}
+        {/* Content */}
+        <div class="relative z-10 h-full flex items-center justify-center">
+          <div class="text-center px-4 max-w-4xl mx-auto">
+            <h1 class="text-4xl md:text-6xl font-bold text-white mb-4 drop-shadow-lg">
+              {page.title}
+            </h1>
+            {page.meta_description && (
+              <p class="text-lg md:text-xl text-white/90 drop-shadow-md">
+                {page.meta_description}
+              </p>
+            )}
+          </div>
         </div>
       </div>
-    </div>
-  )}
+    )
+  }
 
-  <div class="container mx-auto px-4 py-8">
-    <article class="max-w-4xl mx-auto space-y-4">
-      {blocks.map((block: any) => <div set:html={renderBlock(block)} />)}
-    </article>
+  <div class="max-w-7xl mx-auto px-4 py-12">
+    <EndorsementBanner endorsements={endorsements} position="page_top" />
+    <EndorsementBanner
+      endorsements={endorsements}
+      position="sidebar"
+      className="lg:float-right lg:ml-8 lg:max-w-xs"
+    />
+
+    <div class="flex flex-col gap-8">
+      {blocks.map((block: any) => <Fragment set:html={renderBlock(block)} />)}
+    </div>
+
+    <EndorsementBanner endorsements={endorsements} position="page_bottom" />
   </div>
 </MainLayout>
+
+<style is:global>
+  .dynamic-grid {
+    display: grid !important;
+    grid-template-columns: 1fr !important;
+    gap: 1.5rem !important;
+  }
+
+  @media (min-width: 768px) {
+    .dynamic-grid {
+      grid-template-columns: repeat(
+        var(--col-count, 1),
+        minmax(0, 1fr)
+      ) !important;
+    }
+  }
+
+  /* Ensure card images look decent on mobile */
+  @media (max-width: 767px) {
+    .featured-img-container {
+      width: 140px !important;
+      height: 140px !important;
+    }
+  }
+
+  /* Quill Alignment Styles */
+  .ql-align-center {
+    text-align: center !important;
+  }
+  .ql-align-right {
+    text-align: right !important;
+  }
+  .ql-align-justify {
+    text-align: justify !important;
+  }
+</style>

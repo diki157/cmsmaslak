@@ -44,7 +44,11 @@ try {
       <p class="text-muted-foreground">Update author profile</p>
     </div>
 
-    <form id="author-form">
+    <form
+      id="author-form"
+      data-existing-socials={JSON.stringify(socialLinksData)}
+      data-existing-photo={author.photo || ""}
+    >
       <input type="hidden" id="author-id" value={author.id} />
 
       <Card>
@@ -77,9 +81,38 @@ try {
 
           <div>
             <Label htmlFor="bio">Bio</Label>
-            <Textarea id="bio" name="bio" placeholder="biodata" rows={4}
-              >{author.bio || ""}</Textarea
-            >
+            <Textarea
+              id="bio"
+              name="bio"
+              placeholder="biodata"
+              rows={4}
+              value={author.bio || ""}
+            />
+          </div>
+
+          <div>
+            <Label>Status</Label>
+            <div class="flex items-center space-x-2 mt-2">
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input
+                  type="checkbox"
+                  id="status"
+                  name="status"
+                  class="sr-only peer"
+                  checked={author.status === "active"}
+                />
+                <div
+                  class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"
+                >
+                </div>
+                <span
+                  id="status-label"
+                  class={`ml-3 text-sm font-medium ${author.status === "active" ? "text-green-600" : "text-red-600"}`}
+                >
+                  {author.status === "active" ? "Active" : "Inactive"}
+                </span>
+              </label>
+            </div>
           </div>
 
           <div>
@@ -130,13 +163,10 @@ try {
     </form>
   </div>
 
-  <script
-    is:inline
-    define:vars={{
-      existingSocials: socialLinksData,
-      existingPhoto: author.photo,
-    }}
-  >
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" is:inline></script>
+  <script is:inline src="/scripts/utils.js"></script>
+
+  <script>
     // Social media icons list
     const socialIcons = [
       { name: "Facebook", icon: "facebook" },
@@ -151,21 +181,26 @@ try {
       { name: "Phone", icon: "phone" },
     ];
 
+    const form = document.getElementById("author-form") as HTMLElement;
+    const existingSocials = JSON.parse(form?.dataset.existingSocials || "{}");
+    const existingPhoto = form?.dataset.existingPhoto || "";
+
     let socialCounter = 0;
-    let currentPhoto = existingPhoto || "";
+    let photoBase64 = existingPhoto;
 
     // Function to create social media input row
     function createSocialRow(icon = "", name = "", link = "") {
-      const id = socialCounter++;
+      const rowId = socialCounter++;
       const container = document.getElementById("social-links-container");
+      if (!container) return;
 
       const row = document.createElement("div");
       row.className = "flex gap-2 items-start social-row";
-      row.dataset.id = id;
+      row.dataset.id = rowId.toString();
 
       row.innerHTML = `
         <div class="flex-1 grid grid-cols-3 gap-2">
-          <select class="social-icon-select flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-id="${id}">
+          <select class="social-icon-select flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-id="${rowId}">
             <option value="">Select Icon</option>
             ${socialIcons
               .map(
@@ -179,17 +214,17 @@ try {
             placeholder="Name" 
             value="${name}"
             class="social-name flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" 
-            data-id="${id}"
+            data-id="${rowId}"
           />
           <input 
             type="url" 
             placeholder="https://..." 
             value="${link}"
             class="social-link flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" 
-            data-id="${id}"
+            data-id="${rowId}"
           />
         </div>
-        <button type="button" class="delete-social-btn inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-10 w-10 text-red-600" data-id="${id}">
+        <button type="button" class="delete-social-btn inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-10 w-10 text-red-600" data-id="${rowId}">
           <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
           </svg>
@@ -199,39 +234,39 @@ try {
       container.appendChild(row);
 
       // Add delete event
-      row.querySelector(".delete-social-btn").addEventListener("click", () => {
+      row.querySelector(".delete-social-btn")?.addEventListener("click", () => {
         row.remove();
       });
     }
 
     // Load existing social links
     if (existingSocials && typeof existingSocials === "object") {
-      Object.entries(existingSocials).forEach(([icon, data]) => {
+      Object.entries(existingSocials).forEach(([icon, data]: [string, any]) => {
         createSocialRow(icon, data.name || "", data.link || "");
       });
     }
 
     // Add social button click
-    document.getElementById("add-social-btn").addEventListener("click", () => {
+    document.getElementById("add-social-btn")?.addEventListener("click", () => {
       createSocialRow();
     });
-  </script>
 
-  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-  <script is:inline src="/scripts/utils.js"></script>
-  <script>
     // Photo upload preview
-    const photoUpload = document.getElementById("photo-upload");
+    const photoUpload = document.getElementById(
+      "photo-upload"
+    ) as HTMLInputElement;
     const photoPreview = document.getElementById("photo-preview");
-    const photoPreviewImg = document.getElementById("photo-preview-img");
-    let photoBase64 = currentPhoto || "";
+    const photoPreviewImg = document.getElementById(
+      "photo-preview-img"
+    ) as HTMLImageElement;
 
     if (photoUpload) {
-      photoUpload.addEventListener("change", function (e) {
+      photoUpload.addEventListener("change", function (e: any) {
         const file = e.target.files[0];
         if (!file) return;
 
         if (!file.type.startsWith("image/")) {
+          // @ts-ignore
           Swal.fire({
             icon: "error",
             title: "Invalid File",
@@ -242,6 +277,7 @@ try {
 
         // Check file size (5MB)
         if (file.size > 5 * 1024 * 1024) {
+          // @ts-ignore
           Swal.fire({
             icon: "error",
             title: "File Too Large",
@@ -251,31 +287,48 @@ try {
         }
 
         const reader = new FileReader();
-        reader.onload = function (e) {
+        reader.onload = function (e: any) {
           photoBase64 = e.target.result;
-          photoPreviewImg.src = photoBase64;
-          photoPreview.classList.remove("hidden");
+          if (photoPreviewImg) photoPreviewImg.src = photoBase64;
+          if (photoPreview) photoPreview.classList.remove("hidden");
         };
         reader.readAsDataURL(file);
       });
     }
 
+    // Status label toggle
+    const statusCheckbox = document.getElementById(
+      "status"
+    ) as HTMLInputElement;
+    const statusLabel = document.getElementById("status-label");
+    if (statusCheckbox && statusLabel) {
+      statusCheckbox.addEventListener("change", () => {
+        statusLabel.textContent = statusCheckbox.checked
+          ? "Active"
+          : "Inactive";
+        statusLabel.className = `ml-3 text-sm font-medium ${statusCheckbox.checked ? "text-green-600" : "text-red-600"}`;
+      });
+    }
+
     // Form submission
-    document
-      .getElementById("author-form")
-      .addEventListener("submit", async (e) => {
+    if (form) {
+      form.addEventListener("submit", async (e: any) => {
         e.preventDefault();
 
-        const id = document.getElementById("author-id").value;
+        const id = (document.getElementById("author-id") as HTMLInputElement)
+          .value;
         const formData = new FormData(e.target);
 
         // Collect social links
-        const socialLinks = {};
-        document.querySelectorAll(".social-row").forEach((row) => {
-          const rowId = row.dataset.id;
-          const icon = row.querySelector(".social-icon-select").value;
-          const name = row.querySelector(".social-name").value;
-          const link = row.querySelector(".social-link").value;
+        const socialLinks: Record<string, any> = {};
+        document.querySelectorAll(".social-row").forEach((row: any) => {
+          const icon = (
+            row.querySelector(".social-icon-select") as HTMLSelectElement
+          ).value;
+          const name = (row.querySelector(".social-name") as HTMLInputElement)
+            .value;
+          const link = (row.querySelector(".social-link") as HTMLInputElement)
+            .value;
 
           if (icon && name && link) {
             socialLinks[icon] = { name, link };
@@ -286,6 +339,10 @@ try {
           name: formData.get("name"),
           email: formData.get("email"),
           bio: formData.get("bio"),
+          status: (document.getElementById("status") as HTMLInputElement)
+            ?.checked
+            ? "active"
+            : "inactive",
           photo: photoBase64,
           social_links: JSON.stringify(socialLinks),
         };
@@ -300,8 +357,11 @@ try {
           });
 
           if (response.ok) {
-            if (typeof window.showToast === "function") {
-              window.showToast("success", "Author updated successfully!");
+            if (typeof (window as any).showToast === "function") {
+              (window as any).showToast(
+                "success",
+                "Author updated successfully!"
+              );
             }
             setTimeout(() => {
               window.location.href = "/admin/authors";
@@ -310,10 +370,11 @@ try {
             throw new Error("Failed to update author");
           }
         } catch (error) {
-          if (typeof window.showToast === "function") {
-            window.showToast("error", "Failed to update author");
+          if (typeof (window as any).showToast === "function") {
+            (window as any).showToast("error", "Failed to update author");
           }
         }
       });
+    }
   </script>
 </AdminLayout>

@@ -1,22 +1,25 @@
 ---
 import "@/styles/global.css";
 import { getDB } from "@/lib/db";
-import Topnavbar from "@/components/USER/topnavbar.astro";
+// import Topnavbar from "@/components/USER/topnavbar.astro";
+import Navbar from "@/components/pky/Navbar.astro";
 import Search from "@/components/USER/Search.astro";
-import Footer from "@/components/USER/Footer.astro";
+import Footer from "@/components/pky/Footer.astro";
 import MobileMenu from "@/components/USER/MobileMenu.astro";
 import GoToTop from "@/components/USER/GoToTop.astro";
+import ModeToggle from "@/components/ui/ModeToggle.astro";
 const { title } = Astro.props;
 const pool = await getDB();
 
-let settings = {};
-let menuItems = [];
-let footerMenu = [];
-let recentArticles = [];
+let settings: any = {};
+let menuItems: any[] = [];
+let footerMenu: any[] = [];
+let recentArticles: any[] = [];
+let adsenseGlobal: any[] = [];
 
 if (pool) {
-  const [rows] = await pool.query("SELECT * FROM settings");
-  rows.forEach((row) => {
+  const [rows]: any = await pool.query("SELECT * FROM settings");
+  rows.forEach((row: any) => {
     settings[row.key_name] = row.value;
   });
 
@@ -38,7 +41,7 @@ if (pool) {
 
   // Get recent articles for mega menu
   try {
-    const [articles] = await pool.query(`
+    const [articles]: any = await pool.query(`
       SELECT articles.title, articles.slug, articles.featured_image, categories.name as category_name, categories.slug as category_slug
       FROM articles
       LEFT JOIN categories ON articles.category_id = categories.id
@@ -49,6 +52,16 @@ if (pool) {
     recentArticles = articles;
   } catch (e) {
     console.error("Mega Menu Error:", e);
+  }
+
+  // Get active AdSense
+  try {
+    const [adsenseRows]: any = await pool.query(
+      "SELECT * FROM adsense WHERE status = 'active'",
+    );
+    adsenseGlobal = adsenseRows;
+  } catch (e) {
+    console.error("AdSense Global Fetch Error:", e);
   }
 }
 
@@ -78,7 +91,7 @@ function getAbsoluteUrl(path: string | undefined | null): string {
 const ogImage = getAbsoluteUrl(logoUrl) || `${siteUrl}/default-og-image.jpg`;
 
 // Custom Scripts Logic
-let customScripts = [];
+let customScripts: any[] = [];
 try {
   if (settings.custom_scripts) {
     customScripts = JSON.parse(settings.custom_scripts);
@@ -88,21 +101,23 @@ try {
 }
 
 const headerScripts = customScripts
-  .filter((s) => s.location === "head")
-  .map((s) => s.code)
+  .filter((s: any) => s.location === "head")
+  .map((s: any) => s.code)
   .join("\n");
 
 const footerScripts = customScripts
-  .filter((s) => s.location === "footer")
-  .map((s) => s.code)
+  .filter((s: any) => s.location === "footer")
+  .map((s: any) => s.code)
   .join("\n");
 ---
 
-<html lang="en">
+<html lang="id">
   <head>
     <meta charset="utf-8" />
-    <link rel="icon" type="image/x-icon" href={logoUrl || "/favicon.svg"} />
-    <link rel="apple-touch-icon" href={logoUrl || "/favicon.svg"} />
+    <link rel="icon" type="image/x-icon" href={logoUrl || "/images/logo.png"} />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    <link rel="canonical" href={Astro.url.href} />
+
     <meta name="viewport" content="width=device-width" />
     <meta name="generator" content={Astro.generator} />
     <meta
@@ -162,221 +177,8 @@ const footerScripts = customScripts
         background-color: #1f2937;
       }
     </style>
-    <script is:inline src="/js/image-fallback.js"></script>
-    <Fragment
-      set:html={(settings.site_head_code || "") + "\n" + headerScripts}
-    />
-  </head>
-  <body class="min-h-screen bg-background font-sans antialiased">
-    <Topnavbar />
-
-    <!-- Mobile Menu Component -->
-    <MobileMenu siteTitle={siteTitle} logoUrl={logoUrl} menuItems={menu} />
-
-    <!-- Header -->
-    <header class="bg-background py-4 border-b sticky top-0 z-50 shadow-sm">
-      <div class="max-w-[1440px] mx-auto lg:px-20 md:px-10 px-5">
-        <div class="flex items-center justify-between lg:h-14 md:h-12 h-10">
-          <!-- Logo -->
-          <div class="flex items-center gap-3 md:gap-6">
-            <a href="/" class="flex items-center gap-3">
-              {
-                logoUrl && (
-                  <img
-                    src={logoUrl}
-                    alt={siteTitle}
-                    class="lg:h-[70px] md:h-16 h-14"
-                  />
-                )
-              }
-
-              {
-                !logoUrl && (
-                  <span class="lg:text-2xl md:text-xl text-lg font-bold text-primary">
-                    {siteTitle}
-                  </span>
-                )
-              }
-            </a>
-          </div>
-
-          <!-- Desktop Navigation -->
-          <div class="hidden lg:flex items-center gap-12">
-            <nav class="flex gap-8 items-center">
-              {
-                menu.map((item) => (
-                  <div class="group relative">
-                    <a
-                      href={item.url}
-                      class="flex items-center gap-1 text-foreground hover:text-primary transition-colors font-bold uppercase tracking-wide text-[12px] py-4"
-                    >
-                      {item.label}
-                      {item.children && item.children.length > 0 && (
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          width="16"
-                          height="16"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          stroke-width="2"
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          class="group-hover:rotate-180 transition-transform duration-200"
-                        >
-                          <path d="m6 9 6 6 6-6" />
-                        </svg>
-                      )}
-                    </a>
-
-                    {/* Mega Menu Dropdown */}
-                    {item.children && item.children.length > 0 && (
-                      <div class="absolute top-full left-0 w-[900px] bg-white dark:bg-gray-900 shadow-xl border-t-4 border-primary opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 -translate-x-1/4 z-50 rounded-b-lg overflow-hidden mega-menu-container">
-                        <div class="flex">
-                          {/* Left Sidebar: Submenus */}
-                          <div class="w-1/4 bg-gray-50 dark:bg-gray-800 p-4 border-r dark:border-gray-700 submenu-sidebar transition-all duration-300">
-                            <ul class="space-y-1">
-                              <li>
-                                <a
-                                  href={item.url}
-                                  class="block px-4 py-2 text-sm font-medium text-primary bg-primary/10 rounded-md submenu-item"
-                                  data-type="all"
-                                >
-                                  Semua
-                                </a>
-                              </li>
-                              {item.children.map((child) => (
-                                <li>
-                                  <a
-                                    href={child.url}
-                                    class="block px-4 py-2 text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-primary hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-colors submenu-item"
-                                    data-type={child.type || "url"}
-                                    data-slug={child.value || ""}
-                                  >
-                                    {child.label}
-                                  </a>
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
-
-                          {/* Right Content: Articles Grid */}
-                          <div class="w-3/4 p-6 articles-grid-container transition-all duration-300">
-                            <div
-                              class="mega-menu-slider relative group/slider"
-                              data-category={item.url.split("/").pop()}
-                            >
-                              <div class="overflow-hidden">
-                                <div class="flex transition-transform duration-300 ease-in-out slider-track gap-4">
-                                  {/* Articles will be injected here or rendered server-side if possible */}
-                                  {/* We render a default set of recent articles here, filtered by JS if needed */}
-                                  {recentArticles.map((article) => (
-                                    <div
-                                      class="w-[calc(33.333%-11px)] flex-shrink-0 article-card-wrapper"
-                                      data-category-slug={article.category_slug}
-                                    >
-                                      <a
-                                        href={`/article/${article.slug}`}
-                                        class="block group/article"
-                                      >
-                                        <div class="aspect-video rounded-lg overflow-hidden mb-3 bg-gray-200 dark:bg-gray-800 relative">
-                                          {article.featured_image ? (
-                                            <img
-                                              src={article.featured_image}
-                                              alt={article.title}
-                                              data-fallback="No Image"
-                                              class="w-full h-full object-cover group-hover/article:scale-105 transition-transform duration-500"
-                                            />
-                                          ) : (
-                                            <div class="flex items-center justify-center h-full text-gray-400 text-xs">
-                                              No Image
-                                            </div>
-                                          )}
-                                        </div>
-                                        <h4 class="font-bold text-sm line-clamp-2 group-hover/article:text-primary transition-colors mb-1">
-                                          {article.title}
-                                        </h4>
-                                      </a>
-                                    </div>
-                                  ))}
-                                </div>
-                              </div>
-
-                              {/* Pagination Controls */}
-                              <div class="flex gap-2 mt-4">
-                                <button class="prev-btn p-1 rounded bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 transition-colors disabled:opacity-50">
-                                  <svg
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    width="16"
-                                    height="16"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    stroke-width="2"
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                  >
-                                    <path d="m15 18-6-6 6-6" />
-                                  </svg>
-                                </button>
-                                <button class="next-btn p-1 rounded bg-primary text-white hover:bg-primary/90 transition-colors disabled:opacity-50">
-                                  <svg
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    width="16"
-                                    height="16"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    stroke-width="2"
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                  >
-                                    <path d="m9 18 6-6-6-6" />
-                                  </svg>
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                ))
-              }
-            </nav>
-          </div>
-          <!-- Search & Mobile Menu -->
-          <div class="flex items-center gap-2">
-            <Search />
-            <!-- Hamburger Menu Button (Mobile & Tablet) -->
-            <button
-              id="hamburger-menu"
-              class="lg:hidden p-2 hover:bg-muted rounded-lg transition-colors flex-shrink-0"
-              aria-label="Open menu"
-            >
-              <svg
-                class="w-6 h-6"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M4 6h16M4 12h16M4 18h16"></path>
-              </svg>
-            </button>
-          </div>
-        </div>
-      </div>
-    </header>
 
     <script>
-      // Mega Menu Slider Logic
-      document.addEventListener("astro:page-load", initMegaMenu);
-      document.addEventListener("DOMContentLoaded", initMegaMenu);
-
       // Mega Menu Slider Logic
       document.addEventListener("astro:page-load", initMegaMenu);
       document.addEventListener("DOMContentLoaded", initMegaMenu);
@@ -386,15 +188,23 @@ const footerScripts = customScripts
         const megaMenus = document.querySelectorAll(".mega-menu-container");
 
         megaMenus.forEach((menu) => {
-          const sidebar = menu.querySelector(".submenu-sidebar");
-          const gridContainer = menu.querySelector(".articles-grid-container");
-          const items = menu.querySelectorAll(".submenu-item");
-          const sliderTrack = menu.querySelector(".slider-track");
-          const articleCards = menu.querySelectorAll(".article-card-wrapper");
+          const sidebar = (menu as HTMLElement).querySelector(
+            ".submenu-sidebar",
+          );
+          const gridContainer = (menu as HTMLElement).querySelector(
+            ".articles-grid-container",
+          );
+          const items = (menu as HTMLElement).querySelectorAll(".submenu-item");
+          const sliderTrack = (menu as HTMLElement).querySelector(
+            ".slider-track",
+          );
+          const articleCards = (menu as HTMLElement).querySelectorAll(
+            ".article-card-wrapper",
+          );
 
           // Slider controls for this specific menu
-          const prevBtn = menu.querySelector(".prev-btn");
-          const nextBtn = menu.querySelector(".next-btn");
+          const prevBtn = (menu as HTMLElement).querySelector(".prev-btn");
+          const nextBtn = (menu as HTMLElement).querySelector(".next-btn");
 
           let currentIndex = 0;
           let visibleCards = Array.from(articleCards); // Start with all
@@ -406,22 +216,47 @@ const footerScripts = customScripts
             const totalItems = visibleCards.length;
             const maxIndex = Math.max(
               0,
-              Math.ceil(totalItems / itemsPerView) - 1
+              Math.ceil(totalItems / itemsPerView) - 1,
             );
+
+            // Handle empty state visibility
+            const emptyState = (menu as HTMLElement).querySelector(
+              ".empty-state",
+            ) as HTMLElement;
+            const sliderControls = (menu as HTMLElement).querySelector(
+              ".slider-controls",
+            ) as HTMLElement;
+
+            if (totalItems === 0) {
+              if (emptyState) emptyState.classList.remove("hidden");
+              if (sliderTrack)
+                (sliderTrack as HTMLElement).classList.add("hidden");
+              if (sliderControls) sliderControls.classList.add("hidden");
+              return;
+            } else {
+              if (emptyState) emptyState.classList.add("hidden");
+              if (sliderTrack)
+                (sliderTrack as HTMLElement).classList.remove("hidden");
+              if (sliderControls) sliderControls.classList.remove("hidden");
+            }
 
             // Clamp index
             if (currentIndex > maxIndex) currentIndex = maxIndex;
 
             const percentage = currentIndex * 100;
-            sliderTrack.style.transform = `translateX(-${percentage}%)`;
+            (sliderTrack as HTMLElement).style.transform =
+              `translateX(-${percentage}%)`;
 
             // Update buttons
-            if (prevBtn) prevBtn.disabled = currentIndex === 0;
-            if (nextBtn) nextBtn.disabled = currentIndex >= maxIndex;
+            if (prevBtn)
+              (prevBtn as HTMLButtonElement).disabled = currentIndex === 0;
+            if (nextBtn)
+              (nextBtn as HTMLButtonElement).disabled =
+                currentIndex >= maxIndex;
           }
 
           // Initialize slider events if not already attached (simple check)
-          if (prevBtn && !prevBtn._hasListener) {
+          if (prevBtn && !(prevBtn as any)._hasListener) {
             prevBtn.addEventListener("click", (e) => {
               e.preventDefault();
               if (currentIndex > 0) {
@@ -429,10 +264,10 @@ const footerScripts = customScripts
                 updateSlider();
               }
             });
-            prevBtn._hasListener = true;
+            (prevBtn as any)._hasListener = true;
           }
 
-          if (nextBtn && !nextBtn._hasListener) {
+          if (nextBtn && !(nextBtn as any)._hasListener) {
             nextBtn.addEventListener("click", (e) => {
               e.preventDefault();
               // Recalculate maxIndex based on current visible cards
@@ -440,7 +275,7 @@ const footerScripts = customScripts
               const totalItems = visibleCards.length;
               const maxIndex = Math.max(
                 0,
-                Math.ceil(totalItems / itemsPerView) - 1
+                Math.ceil(totalItems / itemsPerView) - 1,
               );
 
               if (currentIndex < maxIndex) {
@@ -448,7 +283,7 @@ const footerScripts = customScripts
                 updateSlider();
               }
             });
-            nextBtn._hasListener = true;
+            (nextBtn as any)._hasListener = true;
           }
 
           items.forEach((item) => {
@@ -458,10 +293,10 @@ const footerScripts = customScripts
 
               if (type === "category" || type === "all") {
                 // Show Grid
-                gridContainer.classList.remove("hidden");
-                gridContainer.classList.add("w-3/4");
-                sidebar.classList.remove("w-full");
-                sidebar.classList.add("w-1/4");
+                gridContainer?.classList.remove("hidden");
+                gridContainer?.classList.add("w-3/4");
+                sidebar?.classList.remove("w-full");
+                sidebar?.classList.add("w-1/4");
 
                 // Filter Articles
                 visibleCards = [];
@@ -480,10 +315,10 @@ const footerScripts = customScripts
                 updateSlider();
               } else {
                 // Hide Grid
-                gridContainer.classList.add("hidden");
-                gridContainer.classList.remove("w-3/4");
-                sidebar.classList.remove("w-1/4");
-                sidebar.classList.add("w-full");
+                gridContainer?.classList.add("hidden");
+                gridContainer?.classList.remove("w-3/4");
+                sidebar?.classList.remove("w-1/4");
+                sidebar?.classList.add("w-full");
               }
             });
           });
@@ -494,12 +329,71 @@ const footerScripts = customScripts
       }
     </script>
 
-    <main class="container mx-auto lg:px-10">
+    <script is:inline src="/js/image-fallback.js"></script>
+    <Fragment
+      set:html={(settings.site_head_code || "") + "\n" + headerScripts}
+    />
+  </head>
+  <body class="h-fit min-h-full font-sans antialiased">
+    <!-- <Topnavbar /> -->
+    <!-- <Navbar /> -->
+    <MobileMenu siteTitle={siteTitle} logoUrl={logoUrl} menuItems={menu} />
+
+    {/* Top Header AdSense */}
+    {
+      adsenseGlobal
+        ?.filter((ad: any) => ad.position === "top")
+        .map((ad: any) => (
+          <div class="adsense-top-container py-4 w-full flex justify-center overflow-hidden bg-background border-b border-border">
+            <div class="   w-full flex justify-center">
+              <Fragment set:html={ad.script} />
+            </div>
+          </div>
+        ))
+    }
+
+    <!-- Header -->
+    <header class="border-b sticky top-0 z-50 shadow-sm">
+      <Navbar />
+    </header>
+
+    <main class="mx-auto h-full w-full">
       <slot />
     </main>
 
     <!-- Footer -->
     <Footer />
+
+    {/* Bottom Footer AdSense */}
+    {
+      adsenseGlobal
+        ?.filter((ad: any) => ad.position === "bottom")
+        .map((ad: any) => (
+          <div class="adsense-bottom-container py-4 w-full flex justify-center overflow-hidden bg-gray-50 dark:bg-gray-900 border-t border-border">
+            <Fragment set:html={ad.script} />
+          </div>
+        ))
+    }
+
+    {/* Floating AdSense */}
+    {
+      adsenseGlobal
+        ?.filter((ad: any) => ad.position === "floating")
+        .map((ad: any) => (
+          <div class="adsense-floating fixed bottom-4 right-4 z-[9999] shadow-2xl rounded-lg overflow-hidden max-w-[90vw]">
+            <div class="bg-gray-800 text-white text-[10px] px-2 py-0.5 flex justify-between items-center">
+              <span>Advertisement</span>
+              <button
+                onclick="this.parentElement.parentElement.remove()"
+                class="hover:text-red-400"
+              >
+                ✕
+              </button>
+            </div>
+            <Fragment set:html={ad.script} />
+          </div>
+        ))
+    }
 
     <!-- Go to Top Button -->
     <GoToTop primaryColor={primaryColor} />

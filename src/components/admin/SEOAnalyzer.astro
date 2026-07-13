@@ -2,172 +2,332 @@
 const { title, description, keywords, content, slug } = Astro.props;
 ---
 
-<div id="seo-analyzer" class="p-4 border rounded-lg bg-card">
-  <h3 class="font-semibold mb-3 flex items-center gap-2">
-    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-    </svg>
-    SEO Analysis
-  </h3>
-  
-  <!-- SEO Score -->
-  <div class="mb-4">
-    <div class="flex items-center justify-between mb-2">
-      <span class="text-sm font-medium">SEO Score</span>
-      <span id="seo-score" class="text-2xl font-bold">0%</span>
-    </div>
-    <div class="w-full bg-gray-200 rounded-full h-2">
-      <div id="seo-progress" class="bg-green-500 h-2 rounded-full transition-all" style="width: 0%"></div>
-    </div>
+<div
+  id="seo-analyzer"
+  class="border rounded-lg bg-card overflow-hidden shadow-sm"
+>
+  <div class="bg-muted/50 p-3 border-b">
+    <h3 class="font-bold flex items-center gap-2 text-sm">
+      <svg
+        class="w-4 h-4 text-primary"
+        fill="none"
+        stroke="currentColor"
+        viewBox="0 0 24 24"
+      >
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+      </svg>
+      SEO Analysis
+    </h3>
   </div>
 
-  <!-- SEO Checks -->
-  <div id="seo-checks" class="space-y-2 text-sm">
-    <!-- Will be populated by JavaScript -->
-  </div>
+  <div class="p-4 space-y-4">
+    <!-- SEO Score Badge style matching index.astro -->
+    <div
+      class="flex flex-col items-center justify-center py-4 bg-muted/20 rounded-lg border border-dashed"
+    >
+      <div
+        id="seo-badge-container"
+        class="inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold border transition-all duration-300"
+      >
+        <div id="seo-icon-container">
+          <!-- Icon will be injected here -->
+        </div>
+        <span id="seo-score">0%</span>
+      </div>
+      <p
+        class="text-[10px] text-muted-foreground mt-2 uppercase tracking-wider font-semibold"
+      >
+        SEO Rating
+      </p>
+    </div>
 
-  <!-- Preview -->
-  <div class="mt-4 pt-4 border-t">
-    <h4 class="font-medium text-sm mb-2">Google Preview:</h4>
-    <div class="border rounded-lg p-3 bg-white">
-      <div id="preview-title" class="text-blue-600 text-lg hover:underline cursor-pointer line-clamp-1">
-        {title || 'Your Article Title'}
+    <!-- Progress Bar -->
+    <div class="space-y-1">
+      <div
+        class="flex justify-between text-[10px] font-bold text-muted-foreground uppercase"
+      >
+        <span>Optimization Progress</span>
+        <span id="seo-progress-percent">0%</span>
       </div>
-      <div id="preview-url" class="text-green-700 text-sm">
-        yoursite.com/{slug || 'article-slug'}
+      <div class="w-full bg-muted rounded-full h-1.5 overflow-hidden">
+        <div
+          id="seo-progress"
+          class="bg-primary h-full transition-all duration-500"
+          style="width: 0%"
+        >
+        </div>
       </div>
-      <div id="preview-description" class="text-gray-600 text-sm mt-1 line-clamp-2">
-        {description || 'Your meta description will appear here. Make it compelling!'}
+    </div>
+
+    <!-- SEO Checks -->
+    <div class="space-y-2 border-t pt-4">
+      <h4
+        class="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-3"
+      >
+        Analysis Results
+      </h4>
+      <div id="seo-checks" class="space-y-2.5">
+        <!-- Will be populated by JavaScript -->
+      </div>
+    </div>
+
+    <!-- Google Search Preview -->
+    <div class="mt-4 pt-4 border-t">
+      <h4
+        class="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2"
+      >
+        Google Preview
+      </h4>
+      <div
+        class="google-preview-container border rounded-lg p-3 shadow-sm transition-all duration-300"
+      >
+        <div
+          id="preview-title"
+          class="google-preview-title text-[18px] leading-[22px] hover:underline cursor-pointer line-clamp-1 font-medium mb-1"
+        >
+          {title || "Your Article Title"}
+        </div>
+        <div
+          id="preview-url"
+          class="google-preview-url text-sm leading-[1.3] truncate mb-1"
+        >
+          yoursite.com/{slug || "article-slug"}
+        </div>
+        <div
+          id="preview-description"
+          class="google-preview-desc text-sm leading-[1.58] line-clamp-2"
+        >
+          {
+            description ||
+              "Your meta description will appear here. Make it compelling and include your focus keywords to improve click-through rates!"
+          }
+        </div>
       </div>
     </div>
   </div>
 </div>
 
 <script>
-  function analyzeSEO() {
-    const titleInput = document.getElementById('title');
-    const descriptionInput = document.getElementById('description');
-    const keywordsInput = document.getElementById('keywords');
-    const slugInput = document.getElementById('slug');
-    
-    if (!titleInput || !descriptionInput) return;
+  const icons = {
+    good: `<svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" /></svg>`,
+    warning: `<svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd" /></svg>`,
+    error: `<svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd" /></svg>`,
+  };
 
-    const title = titleInput.value || '';
-    const description = descriptionInput.value || '';
-    const keywords = keywordsInput ? keywordsInput.value || '' : '';
-    const slug = slugInput ? slugInput.value || '' : '';
-    const content = window.quillEditor ? window.quillEditor.getText() : '';
+  const badgeColors = {
+    good: "bg-green-100 text-green-800 border-green-200 dark:bg-green-900/50 dark:text-green-100 dark:border-green-700",
+    warning:
+      "bg-yellow-100 text-yellow-800 border-yellow-200 dark:bg-yellow-900/50 dark:text-yellow-100 dark:border-yellow-700",
+    error:
+      "bg-red-100 text-red-800 border-red-200 dark:bg-red-900/50 dark:text-red-100 dark:border-red-700",
+  };
+
+  function analyzeSEO() {
+    const titleInput = document.getElementById("title") as HTMLInputElement;
+    const descriptionInput = document.getElementById(
+      "meta_description"
+    ) as HTMLTextAreaElement;
+    const keywordsInput = document.getElementById(
+      "keywords"
+    ) as HTMLInputElement;
+    const slugInput = document.getElementById("slug") as HTMLInputElement;
+
+    if (!titleInput) return;
+
+    const title = titleInput.value || "";
+    const description = descriptionInput ? descriptionInput.value || "" : "";
+    const keywords = keywordsInput ? keywordsInput.value || "" : "";
+    const slug = slugInput ? slugInput.value || "" : "";
+    const content = (window as any).quillEditor
+      ? (window as any).quillEditor.getText()
+      : "";
 
     const checks = [];
     let score = 0;
-    const maxScore = 100;
 
     // Title Length Check (50-60 chars optimal)
     if (title.length >= 50 && title.length <= 60) {
-      checks.push({ status: 'good', text: `Title length is optimal (${title.length} characters)` });
+      checks.push({
+        status: "good",
+        text: `Optimal title length (${title.length} chars)`,
+      });
       score += 15;
     } else if (title.length > 0 && title.length < 50) {
-      checks.push({ status: 'warning', text: `Title is too short (${title.length}/50 characters)` });
+      checks.push({
+        status: "warning",
+        text: `Title too short (${title.length}/50 chars)`,
+      });
       score += 8;
     } else if (title.length > 60) {
-      checks.push({ status: 'warning', text: `Title is too long (${title.length}/60 characters)` });
+      checks.push({
+        status: "warning",
+        text: `Title too long (${title.length}/60 chars)`,
+      });
       score += 8;
     } else {
-      checks.push({ status: 'error', text: 'Title is missing' });
+      checks.push({ status: "error", text: "Missing article title" });
     }
 
     // Description Length Check (120-160 chars optimal)
     if (description.length >= 120 && description.length <= 160) {
-      checks.push({ status: 'good', text: `Meta description length is perfect (${description.length} characters)` });
+      checks.push({
+        status: "good",
+        text: `Perfect meta description length (${description.length} chars)`,
+      });
       score += 15;
     } else if (description.length > 0 && description.length < 120) {
-      checks.push({ status: 'warning', text: `Meta description is too short (${description.length}/120 characters)` });
+      checks.push({
+        status: "warning",
+        text: `Meta description too short (${description.length}/120)`,
+      });
       score += 8;
     } else if (description.length > 160) {
-      checks.push({ status: 'warning', text: `Meta description is too long (${description.length}/160 characters)` });
+      checks.push({
+        status: "warning",
+        text: `Meta description too long (${description.length}/160)`,
+      });
       score += 8;
     } else {
-      checks.push({ status: 'error', text: 'Meta description is missing' });
+      checks.push({ status: "error", text: "Missing meta description" });
     }
 
-    // Keywords Check
-    if (keywords.length > 0) {
-      const keywordCount = keywords.split(',').filter(k => k.trim()).length;
+    // Helper for normalization (removes diacritics/accents)
+    const normalize = (str: string) => {
+      return str
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "") // Remove accents
+        .replace(/[^\w\s]/g, " ") // Replace special chars with space
+        .replace(/\s+/g, " ") // Collapse spaces
+        .trim();
+    };
+
+    const normalizedTitle = normalize(title);
+    const normalizedDesc = normalize(description);
+    const keywordList = keywords
+      .split(",")
+      .map((k) => normalize(k.trim()))
+      .filter((k) => k.length > 0);
+
+    // Focus Keywords Check
+    if (keywordList.length > 0) {
+      const keywordCount = keywordList.length;
       if (keywordCount >= 3 && keywordCount <= 10) {
-        checks.push({ status: 'good', text: `Keywords added (${keywordCount} keywords)` });
+        checks.push({
+          status: "good",
+          text: `Good focus keyword density (${keywordCount} keywords)`,
+        });
         score += 10;
-      } else if (keywordCount > 0) {
-        checks.push({ status: 'warning', text: `Consider 3-10 keywords (currently ${keywordCount})` });
+      } else {
+        checks.push({
+          status: "warning",
+          text: `Focus keywords: ${keywordCount}/3 minimum recommended`,
+        });
         score += 5;
       }
     } else {
-      checks.push({ status: 'error', text: 'No focus keywords defined' });
+      checks.push({ status: "error", text: "No focus keywords defined" });
+    }
+
+    // Keyword in Title
+    if (keywordList.length > 0 && normalizedTitle) {
+      const foundInTitle = keywordList.some((k) => normalizedTitle.includes(k));
+      if (foundInTitle) {
+        checks.push({ status: "good", text: "Focus keyword found in title" });
+        score += 10;
+      } else {
+        checks.push({
+          status: "warning",
+          text: "Focus keyword missing from title",
+        });
+      }
+    }
+
+    // Keyword in Description
+    if (keywordList.length > 0 && normalizedDesc) {
+      const foundInDesc = keywordList.some((k) => normalizedDesc.includes(k));
+      if (foundInDesc) {
+        checks.push({
+          status: "good",
+          text: "Focus keyword found in description",
+        });
+        score += 10;
+      } else {
+        checks.push({
+          status: "warning",
+          text: "Focus keyword missing from description",
+        });
+      }
     }
 
     // Content Length Check (minimum 300 words)
-    const wordCount = content.trim().split(/\s+/).length;
+    const wordCount = content
+      .trim()
+      .split(/\s+/)
+      .filter((w: string) => w.length > 0).length;
     if (wordCount >= 300) {
-      checks.push({ status: 'good', text: `Content has ${wordCount} words (good for SEO)` });
+      checks.push({
+        status: "good",
+        text: `Substantial content (${wordCount} words)`,
+      });
       score += 15;
     } else if (wordCount > 0) {
-      checks.push({ status: 'warning', text: `Content is short (${wordCount}/300 words minimum)` });
+      checks.push({
+        status: "warning",
+        text: `Content is thin (${wordCount}/300 words)`,
+      });
       score += 7;
     } else {
-      checks.push({ status: 'error', text: 'No content added' });
+      checks.push({ status: "error", text: "No content content found" });
     }
 
     // Slug Check
     if (slug.length > 0) {
       if (slug.length <= 50 && /^[a-z0-9-]+$/.test(slug)) {
-        checks.push({ status: 'good', text: 'URL slug is SEO-friendly' });
+        checks.push({ status: "good", text: "Slug is SEO-friendly" });
         score += 10;
       } else {
-        checks.push({ status: 'warning', text: 'URL slug could be improved' });
+        checks.push({ status: "warning", text: "Slug could be shorter" });
         score += 5;
       }
     } else {
-      checks.push({ status: 'error', text: 'URL slug is missing' });
-    }
-
-    // Keyword in Title
-    if (keywords && title) {
-      const firstKeyword = keywords.split(',')[0].trim().toLowerCase();
-      if (firstKeyword && title.toLowerCase().includes(firstKeyword)) {
-        checks.push({ status: 'good', text: 'Focus keyword found in title' });
-        score += 10;
-      } else {
-        checks.push({ status: 'warning', text: 'Focus keyword not in title' });
-      }
-    }
-
-    // Keyword in Description
-    if (keywords && description) {
-      const firstKeyword = keywords.split(',')[0].trim().toLowerCase();
-      if (firstKeyword && description.toLowerCase().includes(firstKeyword)) {
-        checks.push({ status: 'good', text: 'Focus keyword found in description' });
-        score += 10;
-      } else {
-        checks.push({ status: 'warning', text: 'Focus keyword not in description' });
-      }
+      checks.push({ status: "error", text: "Missing URL slug" });
     }
 
     // Content has images
-    const editorElement = document.querySelector('.ql-editor');
+    const editorElement = document.querySelector(".ql-editor");
     if (editorElement) {
-      const imageCount = editorElement.querySelectorAll('img').length;
+      const imageCount = editorElement.querySelectorAll("img").length;
       if (imageCount > 0) {
-        checks.push({ status: 'good', text: `Content has ${imageCount} image(s)` });
+        checks.push({
+          status: "good",
+          text: `Visuals found (${imageCount} images)`,
+        });
         score += 10;
       } else {
-        checks.push({ status: 'warning', text: 'Consider adding images to content' });
+        checks.push({ status: "warning", text: "No images in content" });
       }
     }
 
-    // Readability - sentences
-    const sentences = content.split(/[.!?]+/).filter(s => s.trim().length > 0);
+    // Readability Check (Sentences >= 5)
+    const sentences = content
+      .split(/[.!?]+/)
+      .filter((s: string) => s.trim().length > 0);
     if (sentences.length >= 5) {
-      checks.push({ status: 'good', text: `Good readability (${sentences.length} sentences)` });
+      checks.push({
+        status: "good",
+        text: `Good readability (${sentences.length} sentences)`,
+      });
       score += 5;
+    } else if (sentences.length > 0) {
+      checks.push({
+        status: "warning",
+        text: `Add more sentences for better structure`,
+      });
     }
 
     // Update UI
@@ -175,65 +335,103 @@ const { title, description, keywords, content, slug } = Astro.props;
     updatePreview(title, description, slug);
   }
 
-  function updateSEODisplay(score, checks) {
-    const scoreElement = document.getElementById('seo-score');
-    const progressElement = document.getElementById('seo-progress');
-    const checksElement = document.getElementById('seo-checks');
+  function updateSEODisplay(score: number, checks: any[]) {
+    const scoreText = document.getElementById("seo-score");
+    const progressPercent = document.getElementById("seo-progress-percent");
+    const progressElement = document.getElementById("seo-progress");
+    const checksElement = document.getElementById("seo-checks");
+    const badgeContainer = document.getElementById("seo-badge-container");
+    const iconContainer = document.getElementById("seo-icon-container");
 
-    if (scoreElement) scoreElement.textContent = score + '%';
+    const rating = score >= 80 ? "good" : score >= 50 ? "warning" : "error";
+
+    if (scoreText) scoreText.textContent = score + "%";
+    if (progressPercent) progressPercent.textContent = score + "%";
+
+    const seoScoreInput = document.getElementById("seo_score_input") as HTMLInputElement;
+    if (seoScoreInput) seoScoreInput.value = score.toString();
+
+    if (badgeContainer) {
+      badgeContainer.className = `inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold border transition-all duration-300 ${badgeColors[rating as keyof typeof badgeColors]}`;
+    }
+
+    if (iconContainer) {
+      iconContainer.innerHTML = icons[rating as keyof typeof icons];
+    }
+
     if (progressElement) {
-      progressElement.style.width = score + '%';
-      if (score >= 80) {
-        progressElement.className = 'bg-green-500 h-2 rounded-full transition-all';
-      } else if (score >= 50) {
-        progressElement.className = 'bg-yellow-500 h-2 rounded-full transition-all';
-      } else {
-        progressElement.className = 'bg-red-500 h-2 rounded-full transition-all';
-      }
+      progressElement.style.width = score + "%";
+      const bgClasses = {
+        good: "bg-green-500",
+        warning: "bg-yellow-500",
+        error: "bg-red-500",
+      };
+      progressElement.className = `${bgClasses[rating as keyof typeof bgClasses]} h-full transition-all duration-500`;
     }
 
     if (checksElement) {
-      checksElement.innerHTML = checks.map(check => {
-        const icon = check.status === 'good' ? '✓' : check.status === 'warning' ? '⚠' : '✗';
-        const color = check.status === 'good' ? 'text-green-600' : check.status === 'warning' ? 'text-yellow-600' : 'text-red-600';
-        return `<div class="flex items-start gap-2 ${color}">
-          <span class="font-bold">${icon}</span>
-          <span>${check.text}</span>
+      checksElement.innerHTML = checks
+        .map((check) => {
+          const colorClass =
+            check.status === "good"
+              ? "text-green-600 dark:text-green-400"
+              : check.status === "warning"
+                ? "text-yellow-600 dark:text-yellow-400"
+                : "text-red-600 dark:text-red-400";
+
+          return `<div class="flex items-start gap-2 text-[13px] ${colorClass}">
+          <span class="mt-0.5 shrink-0">${icons[check.status as keyof typeof icons]}</span>
+          <span class="font-medium leading-tight">${check.text}</span>
         </div>`;
-      }).join('');
+        })
+        .join("");
     }
   }
 
-  function updatePreview(title, description, slug) {
-    const previewTitle = document.getElementById('preview-title');
-    const previewDesc = document.getElementById('preview-description');
-    const previewUrl = document.getElementById('preview-url');
+  function updatePreview(title: string, description: string, slug: string) {
+    const previewTitle = document.getElementById("preview-title");
+    const previewDesc = document.getElementById("preview-description");
+    const previewUrl = document.getElementById("preview-url");
 
-    if (previewTitle) previewTitle.textContent = title || 'Your Article Title';
-    if (previewDesc) previewDesc.textContent = description || 'Your meta description will appear here. Make it compelling!';
-    if (previewUrl) previewUrl.textContent = `yoursite.com/${slug || 'article-slug'}`;
+    if (previewTitle) previewTitle.textContent = title || "Your Article Title";
+    if (previewDesc)
+      previewDesc.textContent =
+        description ||
+        "Your meta description will appear here. Make it compelling and include your focus keywords!";
+    if (previewUrl)
+      previewUrl.textContent = `yoursite.com/${slug || "article-slug"}`;
   }
 
-  // Run analysis on page load and on input
-  if (typeof window !== 'undefined') {
-    document.addEventListener('DOMContentLoaded', () => {
-      analyzeSEO();
-      
-      // Watch for changes
-      const inputs = ['title', 'description', 'keywords', 'slug'];
-      inputs.forEach(id => {
-        const element = document.getElementById(id);
-        if (element) {
-          element.addEventListener('input', analyzeSEO);
-        }
-      });
+  function initSEO() {
+    // Initial run
+    analyzeSEO();
 
-      // Watch for Quill editor changes
-      if (window.quillEditor) {
-        window.quillEditor.on('text-change', analyzeSEO);
+    // Watch for changes
+    const inputs = ["title", "meta_description", "keywords", "slug"];
+    inputs.forEach((id) => {
+      const element = document.getElementById(id);
+      if (element) {
+        element.addEventListener("input", analyzeSEO);
       }
     });
+
+    // Check for Quill editor and watch for changes
+    const observer = new MutationObserver(() => {
+      if ((window as any).quillEditor) {
+        (window as any).quillEditor.on("text-change", analyzeSEO);
+        analyzeSEO();
+        observer.disconnect();
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
   }
+
+  if (document.readyState === "complete" || document.readyState === "interactive") {
+    initSEO();
+  } else {
+    document.addEventListener("DOMContentLoaded", initSEO);
+  }
+  document.addEventListener("astro:page-load", initSEO);
 </script>
 
 <style>
@@ -248,5 +446,34 @@ const { title, description, keywords, content, slug } = Astro.props;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
+  }
+
+  /* Google Preview Specific Styles - Forced for reliability */
+  .google-preview-container {
+    background-color: #ffffff !important;
+  }
+  .google-preview-title {
+    color: #1a0dab !important;
+  }
+  .google-preview-url {
+    color: #006621 !important;
+  }
+  .google-preview-desc {
+    color: #4d5156 !important;
+  }
+
+  /* Dark Mode Overrides */
+  :global(.dark) .google-preview-container {
+    background-color: #202124 !important;
+    border-color: #3c4043 !important;
+  }
+  :global(.dark) .google-preview-title {
+    color: #8ab4f8 !important;
+  }
+  :global(.dark) .google-preview-url {
+    color: #3ad069 !important;
+  }
+  :global(.dark) .google-preview-desc {
+    color: #bdc1c6 !important;
   }
 </style>

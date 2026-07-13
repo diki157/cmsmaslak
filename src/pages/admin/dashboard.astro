@@ -27,6 +27,8 @@ let stats = {
 let charts = {
   categories: [],
   roles: [],
+  topArticles: [],
+  authorStats: [],
 };
 let recentArticles = [];
 
@@ -74,11 +76,36 @@ if (pool) {
     `);
   charts.roles = rolesData;
 
+  // Chart Data: Top 10 Articles by Views
+  const [topArticlesData] = await pool.query(`
+        SELECT title, views 
+        FROM articles 
+        ORDER BY views DESC 
+        LIMIT 10
+    `);
+  charts.topArticles = topArticlesData.map((a) => ({
+    title: String(a.title || "Untitled"),
+    views: Number(a.views || 0),
+  }));
+
+  // Chart Data: Articles by Author (Sorted by most articles)
+  const [authorsData] = await pool.query(`
+        SELECT au.name as author, COUNT(a.id) as count 
+        FROM authors au 
+        INNER JOIN articles a ON au.id = a.author_id 
+        GROUP BY au.id 
+        ORDER BY count DESC
+    `);
+  charts.authorStats = authorsData.map((a) => ({
+    author: String(a.author || "Unknown"),
+    count: Number(a.count || 0),
+  }));
+
   // Recent Articles
   const [recentData] = await pool.query(`
-        SELECT a.id, a.title, a.created_at, a.status, u.username as author
+        SELECT a.id, a.title, a.created_at, a.status, au.name as author
         FROM articles a
-        LEFT JOIN users u ON a.author_id = u.id
+        LEFT JOIN authors au ON a.author_id = au.id
         ORDER BY a.created_at DESC
         LIMIT 5
     `);
@@ -183,24 +210,42 @@ const formatDate = (dateString) => {
     </div>
 
     <!-- Charts Section -->
-    <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
-      <!-- Main Chart (Articles by Category) -->
-      <Card class="col-span-4">
+    <div class="grid gap-6 md:grid-cols-2 lg:grid-cols-2">
+      <!-- Top Articles Chart -->
+      <Card>
         <CardHeader>
-          <CardTitle>Articles by Category</CardTitle>
+          <CardTitle>Top 10 Most Viewed Articles</CardTitle>
         </CardHeader>
         <CardContent>
-          <canvas id="categoryChart" height="250"></canvas>
+          <div class="h-[300px] w-full relative">
+            <canvas id="topArticlesChart"></canvas>
+          </div>
+          {
+            charts.topArticles.length === 0 && (
+              <p class="text-sm text-muted-foreground text-center py-8">
+                No view data available
+              </p>
+            )
+          }
         </CardContent>
       </Card>
 
-      <!-- Secondary Chart (Users by Role) -->
-      <Card class="col-span-3">
+      <!-- Author Stats Chart -->
+      <Card>
         <CardHeader>
-          <CardTitle>User Roles</CardTitle>
+          <CardTitle>Articles by Author</CardTitle>
         </CardHeader>
         <CardContent>
-          <canvas id="roleChart" height="250"></canvas>
+          <div class="h-[300px] w-full relative">
+            <canvas id="authorChart"></canvas>
+          </div>
+          {
+            charts.authorStats.length === 0 && (
+              <p class="text-sm text-muted-foreground text-center py-8">
+                No author data available
+              </p>
+            )
+          }
         </CardContent>
       </Card>
     </div>
@@ -256,65 +301,94 @@ const formatDate = (dateString) => {
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 <script is:inline define:vars={{ charts }}>
-  // Categories Chart
-  const catCtx = document.getElementById("categoryChart");
-  if (catCtx && charts.categories.length > 0) {
-    new Chart(catCtx, {
-      type: "bar",
-      data: {
-        labels: charts.categories.map((c) => c.name),
-        datasets: [
-          {
-            label: "# of Articles",
-            data: charts.categories.map((c) => c.count),
-            backgroundColor: "rgba(59, 130, 246, 0.5)",
-            borderColor: "rgb(59, 130, 246)",
-            borderWidth: 1,
-            borderRadius: 4,
+  function initCharts() {
+    if (typeof Chart === "undefined") {
+      console.error("Chart.js not loaded. Retrying...");
+      setTimeout(initCharts, 500);
+      return;
+    }
+
+    // Top Articles Chart
+    const topCtx = document.getElementById("topArticlesChart");
+    if (topCtx && charts.topArticles && charts.topArticles.length > 0) {
+      new Chart(topCtx, {
+        type: "bar",
+        data: {
+          labels: charts.topArticles.map((a) =>
+            a.title.length > 25 ? a.title.substring(0, 25) + "..." : a.title
+          ),
+          datasets: [
+            {
+              label: "Views",
+              data: charts.topArticles.map((a) => a.views),
+              backgroundColor: "rgba(16, 185, 129, 0.6)",
+              borderColor: "rgb(16, 185, 129)",
+              borderWidth: 1,
+              borderRadius: 6,
+            },
+          ],
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                title: (items) => charts.topArticles[items[0].dataIndex].title,
+              },
+            },
           },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { display: false },
+          scales: {
+            x: { beginAtZero: true, grid: { display: false } },
+            y: { grid: { display: false } },
+          },
         },
-        scales: {
-          y: { beginAtZero: true },
+      });
+    }
+
+    // Author Chart
+    const authorCtx = document.getElementById("authorChart");
+    if (authorCtx && charts.authorStats && charts.authorStats.length > 0) {
+      new Chart(authorCtx, {
+        type: "bar",
+        data: {
+          labels: charts.authorStats.map((a) => a.author),
+          datasets: [
+            {
+              label: "Articles",
+              data: charts.authorStats.map((a) => a.count),
+              backgroundColor: "rgba(245, 158, 11, 0.6)",
+              borderColor: "rgb(245, 158, 11)",
+              borderWidth: 1,
+              borderRadius: 6,
+            },
+          ],
         },
-      },
-    });
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              ticks: { stepSize: 1 },
+              grid: { borderDash: [2, 2] },
+            },
+            x: { grid: { display: false } },
+          },
+        },
+      });
+    }
   }
 
-  // Role Chart
-  const roleCtx = document.getElementById("roleChart");
-  if (roleCtx && charts.roles.length > 0) {
-    new Chart(roleCtx, {
-      type: "doughnut",
-      data: {
-        labels: charts.roles.map((r) => r.role),
-        datasets: [
-          {
-            data: charts.roles.map((r) => r.count),
-            backgroundColor: [
-              "rgba(59, 130, 246, 0.8)",
-              "rgba(16, 185, 129, 0.8)",
-              "rgba(245, 158, 11, 0.8)",
-              "rgba(239, 68, 68, 0.8)",
-            ],
-            borderWidth: 0,
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { position: "bottom" },
-        },
-        cutout: "70%",
-      },
-    });
+  // Run on load
+  if (document.readyState === "complete") {
+    initCharts();
+  } else {
+    window.addEventListener("load", initCharts);
   }
 </script>

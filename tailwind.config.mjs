@@ -1,4 +1,5 @@
 /** @type {import('tailwindcss').Config} */
+// Trigger reload
 export default {
   content: ["./src/**/*.{astro,html,js,jsx,md,mdx,svelte,ts,tsx,vue}"],
   darkMode: "class",
@@ -38,6 +39,8 @@ export default {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+        pkyprimary: "#8ECA3C",
+        pkyhover: "#a4d858",
       },
       borderRadius: {
         lg: "var(--radius)",

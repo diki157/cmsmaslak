@@ -27,7 +27,7 @@ if (pool) {
 
   <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
     {
-      videos.map((video) => (
+      videos.map((video: { id: unknown; thumbnail_url: string | null | undefined; title: unknown; description: unknown; platform: unknown; status: string; }) => (
         <Card
           class="overflow-hidden group relative video-card"
           data-video-id={video.id}
@@ -199,15 +199,21 @@ if (pool) {
   </div>
 
   <script>
-    const modal = document.getElementById("video-modal");
-    const modalTitle = document.getElementById("modal-title");
-    const videoForm = document.getElementById("video-form");
-    const addBtn = document.getElementById("add-video-btn");
-    const closeModalBtn = document.getElementById("close-modal");
-    const cancelBtn = document.getElementById("cancel-btn");
+    function initVideos() {
+      const modal = document.getElementById("video-modal");
+      if (!modal) return; // Prevent errors on other pages if script runs globally
+      
+      const modalTitle = document.getElementById("modal-title");
+      const videoForm = document.getElementById("video-form");
+      const addBtn = document.getElementById("add-video-btn");
+      const closeModalBtn = document.getElementById("close-modal");
+      const cancelBtn = document.getElementById("cancel-btn");
 
-    // Show modal for adding new video
-    addBtn.addEventListener("click", () => {
+      // Clean up previous event listeners by cloning if necessary, or just rely on DOM replacement
+      // Since Astro ViewTransitions replaces the DOM, we can just attach normally.
+
+      // Show modal for adding new video
+      addBtn?.addEventListener("click", () => {
       modalTitle.textContent = "Add Video";
       videoForm.reset();
       document.getElementById("video-id").value = "";
@@ -443,9 +449,14 @@ if (pool) {
         });
       } finally {
         const submitBtn = document.getElementById("submit-btn");
-        submitBtn.disabled = false;
-        submitBtn.textContent = "Save Video";
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Save Video";
+        }
       }
     });
+  }
+
+  document.addEventListener("astro:page-load", initVideos);
   </script>
 </AdminLayout>

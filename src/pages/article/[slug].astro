@@ -6,13 +6,20 @@ import PopularArticles from "@/components/USER/PopularArticles.astro";
 import BookPromo from "@/components/USER/BookPromo.astro";
 import CategoryArticlesList from "@/components/USER/CategoryArticlesList.astro";
 import Share from "@/components/USER/Share.astro";
+import RecommendationArticles from "@/components/USER/RecommendationArticles.astro";
+import EndorsementBanner from "@/components/EndorsementBanner.astro";
 import { getDB } from "@/lib/db";
-import { processArticleContent } from "@/lib/related-articles";
+import {
+  processArticleContent,
+  getRelatedArticles,
+} from "@/lib/related-articles";
 
 const { slug } = Astro.params;
 const pool = await getDB();
 let article = null;
 let processedContent = "";
+let endorsements: any[] = [];
+let recommendations: any[] = [];
 
 if (pool) {
   const [rows] = await pool.query(
@@ -27,9 +34,9 @@ if (pool) {
         FROM articles 
         LEFT JOIN categories ON articles.category_id = categories.id 
         LEFT JOIN authors ON articles.author_id = authors.id
-        WHERE articles.slug = ? AND status = 'published'
+        WHERE articles.slug = ? AND articles.status = 'published' AND (articles.scheduled_publish IS NULL OR articles.scheduled_publish <= NOW())
     `,
-    [slug]
+    [slug],
   );
 
   if (rows.length > 0) {
@@ -47,6 +54,27 @@ if (pool) {
     await pool.query("UPDATE articles SET views = views + 1 WHERE id = ?", [
       article.id,
     ]);
+
+    // Get recommendations for bottom section
+    recommendations = await getRelatedArticles(
+      pool,
+      article.id,
+      article.category_id,
+      article.tags,
+      5, // Show 5 related articles
+    );
+
+    // Get active AdSense
+    const [adsenseRows]: any = await pool.query(
+      "SELECT * FROM adsense WHERE status = 'active'",
+    );
+    var adsenseItems = adsenseRows;
+
+    // Get active Endorsements for article
+    const [endorsementData] = await pool.query(
+      "SELECT * FROM endorsements WHERE status = 'active' AND show_article = 1",
+    );
+    endorsements = endorsementData as any[];
   }
 }
 
@@ -70,7 +98,7 @@ const breadcrumbItems = [
   publishDate={article.created_at}
 >
   <!-- Hero Section with Background Image -->
-  <div class="relative w-full pt-28 md:pt-28 overflow-hidden">
+  <div class="relative w-full pt-28 lg:px-20 md:pt-28 overflow-hidden">
     <!-- Background Image Layer -->
     <div
       class="absolute inset-0 bg-cover bg-center bg-no-repeat"
@@ -146,7 +174,7 @@ const breadcrumbItems = [
         </div>
       </div>
       <!-- banner  -->
-      <div class="w-full lg:px-10">
+      <div class="w-full">
         <div class="w-full rounded-t-lg overflow-hidden shadow-2xl">
           <img
             class="w-full h-full object-cover"
@@ -159,7 +187,7 @@ const breadcrumbItems = [
   </div>
 
   <!-- Main Content -->
-  <div class="bg-white dark:bg-gray-900">
+  <div class="bg-white lg:px-20 dark:bg-gray-900">
     <div class="max-w-full mx-auto px-5 lg:px-20 py-12">
       <!-- Main Content Grid -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
@@ -182,6 +210,26 @@ const breadcrumbItems = [
           <div
             class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border dark:border-gray-700 p-2 lg:p-4"
           >
+            <!-- Article Top AdSense -->
+            {
+              adsenseItems
+                ?.filter((ad: any) => ad.position === "article_top")
+                .map((ad: any) => (
+                  <div class="adsense-article-top my-4 w-full flex justify-center">
+                    <Fragment set:html={ad.script} />
+                  </div>
+                ))
+            }
+
+            <EndorsementBanner
+              endorsements={endorsements}
+              position="article_top"
+            />
+            <EndorsementBanner
+              endorsements={endorsements}
+              position="article_middle"
+            />
+
             <!-- Content with Justification -->
             <div
               class="prose prose-lg dark:prose-invert max-w-none arabic-content
@@ -195,6 +243,21 @@ const breadcrumbItems = [
             >
               <Fragment set:html={processedContent} />
             </div>
+
+            <!-- Article Bottom AdSense -->
+            {
+              adsenseItems
+                ?.filter((ad: any) => ad.position === "article_bottom")
+                .map((ad: any) => (
+                  <div class="adsense-article-bottom my-4 w-full flex justify-center">
+                    <Fragment set:html={ad.script} />
+                  </div>
+                ))
+            }
+            <EndorsementBanner
+              endorsements={endorsements}
+              position="article_bottom"
+            />
           </div>
 
           <style is:global>
@@ -236,11 +299,25 @@ const breadcrumbItems = [
               font-size: 1.05rem !important; /* Slightly smaller base font */
             }
 
-            /* 2. Exclude "Baca Juga" from font-size reduction */
+            /* 2. Exclude "Baca Juga" and use site primary color */
             .arabic-content .baca-juga,
             .prose .baca-juga,
-            .baca-juga {
-              font-size: 1.125rem !important; /* Keep original size (text-lg) */
+            .baca-juga,
+            .baca-juga p,
+            .baca-juga a,
+            .prose .baca-juga a,
+            .dark .prose .baca-juga a,
+            .dark .prose .baca-juga {
+              color: hsl(var(--primary)) !important;
+              text-decoration: none !important;
+              font-size: 1.125rem !important;
+              font-weight: 500 !important;
+            }
+
+            .baca-juga a:hover,
+            .prose .baca-juga a:hover {
+              text-decoration: none !important;
+              opacity: 0.8 !important;
             }
 
             /* 2. Manual Selection Override (Manually selected in Admin) */
@@ -283,6 +360,17 @@ const breadcrumbItems = [
             article .prose.prose-lg.arabic-content h3 {
               line-height: 1.4 !important;
             }
+
+            /* Quill Alignment Styles */
+            .ql-align-center {
+              text-align: center !important;
+            }
+            .ql-align-right {
+              text-align: right !important;
+            }
+            .ql-align-justify {
+              text-align: justify !important;
+            }
           </style>
 
           <!-- Share Buttons -->
@@ -291,11 +379,15 @@ const breadcrumbItems = [
             title={article.title}
             description={article.excerpt}
           />
+
+          <!-- Recommendation Articles -->
+          <RecommendationArticles articles={recommendations} />
         </article>
 
         <!-- Sidebar -->
         <aside class="lg:col-span-3 space-y-4">
           <BookPromo />
+          <EndorsementBanner endorsements={endorsements} position="sidebar" />
           <PopularArticles />
           <CategoryArticlesList />
         </aside>

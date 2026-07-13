@@ -1,0 +1,42 @@
+---
+import AdminLayout from "@/layouts/AdminLayout.astro";
+import AdsenseForm from "@/components/admin/AdsenseForm.astro";
+import { ArrowLeft } from "@lucide/astro";
+import { getDB } from "@/lib/db";
+
+const { id } = Astro.params;
+const pool = await getDB();
+let adsense = null;
+
+if (pool) {
+  const [rows] = await pool.query("SELECT * FROM adsense WHERE id = ?", [id]);
+  if (rows.length > 0) {
+    adsense = rows[0];
+  }
+}
+
+if (!adsense) {
+  return Astro.redirect("/admin/adsense");
+}
+---
+
+<AdminLayout title="Edit AdSense">
+  <div class="space-y-6">
+    <div class="flex items-center gap-4">
+      <a
+        href="/admin/adsense"
+        class="p-2 rounded-lg border hover:bg-muted transition-colors"
+      >
+        <ArrowLeft size={20} />
+      </a>
+      <div>
+        <h1 class="text-3xl font-bold">Edit AdSense Unit</h1>
+        <p class="text-sm text-muted-foreground">
+          Modify existing AdSense placement or script
+        </p>
+      </div>
+    </div>
+
+    <AdsenseForm adsense={adsense} />
+  </div>
+</AdminLayout>

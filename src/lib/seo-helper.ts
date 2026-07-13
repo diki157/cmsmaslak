@@ -96,7 +96,14 @@ export function calculateSEOScore(article: Article): number {
 }
 
 export function getSEOBadgeColor(score: number): string {
-  if (score >= 80) return "bg-green-100 text-green-800 border-green-200";
-  if (score >= 50) return "bg-yellow-100 text-yellow-800 border-yellow-200";
-  return "bg-red-100 text-red-800 border-red-200";
+  const badgeColors = {
+    good: "bg-green-100 text-green-800 border-green-200 dark:bg-green-900/50 dark:text-green-100 dark:border-green-700",
+    warning:
+      "bg-yellow-100 text-yellow-800 border-yellow-200 dark:bg-yellow-900/50 dark:text-yellow-100 dark:border-yellow-700",
+    error:
+      "bg-red-100 text-red-800 border-red-200 dark:bg-red-900/50 dark:text-red-100 dark:border-red-700",
+  };
+  if (score >= 80) return badgeColors.good;
+  if (score >= 50) return badgeColors.warning;
+  return badgeColors.error;
 }

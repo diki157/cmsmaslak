@@ -1,0 +1,10 @@
+import type { APIRoute } from "astro";
+
+export const POST: APIRoute = async ({ cookies }) => {
+  // Hapus cookie sesi admin
+  cookies.delete("admin_session", { path: "/" });
+
+  return new Response(JSON.stringify({ success: true }), {
+    status: 200,
+  });
+};

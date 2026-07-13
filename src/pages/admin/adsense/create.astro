@@ -1,0 +1,26 @@
+---
+import AdminLayout from "@/layouts/AdminLayout.astro";
+import AdsenseForm from "@/components/admin/AdsenseForm.astro";
+import { ArrowLeft } from "@lucide/astro";
+---
+
+<AdminLayout title="Add AdSense">
+  <div class="space-y-6">
+    <div class="flex items-center gap-4">
+      <a
+        href="/admin/adsense"
+        class="p-2 rounded-lg border hover:bg-muted transition-colors"
+      >
+        <ArrowLeft size={20} />
+      </a>
+      <div>
+        <h1 class="text-3xl font-bold">Add AdSense Unit</h1>
+        <p class="text-sm text-muted-foreground">
+          Add a new Google AdSense or script-based advertisement
+        </p>
+      </div>
+    </div>
+
+    <AdsenseForm />
+  </div>
+</AdminLayout>

@@ -29,19 +29,31 @@ export const DELETE = async ({ params }) => {
 
     // Try to delete the physical file
     try {
-      // Extract the file path from the image path
-      // image.path is like "/uploads/filename.jpg", remove leading slash
-      const relativePath = image.path.startsWith("/")
-        ? image.path.substring(1)
-        : image.path;
-      const filePath = path.join(process.cwd(), "public", relativePath);
+      // Normalize path and remove leading slash
+      const cleanPath = image.path.replace(/^\/+/, "");
+      // Construct absolute path
+      const absolutePath = path.resolve(process.cwd(), "public", cleanPath);
 
-      console.log("Attempting to delete file:", filePath);
-      await fs.unlink(filePath);
-      console.log("File deleted successfully:", filePath);
+      console.log(`[Gallery] Attempting to delete file: ${absolutePath}`);
+
+      // Check if file exists before trying to delete
+      const fileExists = await fs
+        .access(absolutePath)
+        .then(() => true)
+        .catch(() => false);
+
+      if (fileExists) {
+        await fs.unlink(absolutePath);
+        console.log(`[Gallery] File deleted successfully: ${absolutePath}`);
+      } else {
+        console.warn(
+          `[Gallery] File not found on disk, skipping: ${absolutePath}`
+        );
+      }
     } catch (fileError) {
-      // Log error but don't fail the request if file doesn't exist
-      console.error("Error deleting file:", fileError.message);
+      console.error(
+        `[Gallery] Error deleting physical file: ${fileError.message}`
+      );
     }
 
     return new Response(JSON.stringify({ success: true }), { status: 200 });

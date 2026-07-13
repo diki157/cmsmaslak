@@ -1,0 +1,42 @@
+---
+interface Props {
+  endorsements: any[];
+  position: string;
+  className?: string;
+}
+
+const { endorsements, position, className = "" } = Astro.props;
+const items = endorsements.filter((e) => e.position === position);
+---
+
+{
+  items.map((item) => (
+    <div class={`endorsement-container my-8 ${className}`}>
+      {item.link ? (
+        <a
+          href={item.link}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="block group"
+        >
+          <div class="relative overflow-hidden rounded-xl shadow-sm group-hover:shadow-md transition-all duration-300">
+            <img
+              src={item.image}
+              alt={item.name}
+              class="w-full h-auto object-cover border border-gray-100 dark:border-gray-800"
+            />
+            <div class="absolute inset-0 bg-black/5 opacity-0 group-hover:opacity-10 transition-opacity" />
+          </div>
+        </a>
+      ) : (
+        <div class="relative overflow-hidden rounded-xl shadow-sm border border-gray-100 dark:border-gray-800">
+          <img
+            src={item.image}
+            alt={item.name}
+            class="w-full h-auto object-cover"
+          />
+        </div>
+      )}
+    </div>
+  ))
+}

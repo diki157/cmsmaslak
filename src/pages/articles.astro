@@ -23,10 +23,21 @@ if (pool) {
   try {
     // Get total count
     const [countResult] = await pool.query(
-      "SELECT COUNT(*) as total FROM articles WHERE status = 'published'"
+      "SELECT COUNT(*) as total FROM articles WHERE status = 'published' AND (scheduled_publish IS NULL OR scheduled_publish <= NOW())"
     );
     totalArticles = countResult[0].total;
     totalPages = Math.ceil(totalArticles / articlesPerPage);
+
+    let whereClause =
+      "WHERE articles.status = 'published' AND (articles.scheduled_publish IS NULL OR articles.scheduled_publish <= NOW())";
+    let queryParams = [];
+
+    // Filter by category
+    const categorySlug = url.searchParams.get("category");
+    if (categorySlug) {
+      whereClause += " AND categories.slug = ?";
+      queryParams.push(categorySlug);
+    }
 
     // Get articles with pagination
     const [rows] = await pool.query(
@@ -34,11 +45,11 @@ if (pool) {
       SELECT articles.*, categories.name as category_name, categories.slug as category_slug 
       FROM articles 
       LEFT JOIN categories ON articles.category_id = categories.id 
-      WHERE status = 'published'
+      ${whereClause}
       ORDER BY COALESCE(articles.updated_at, articles.created_at) DESC 
       LIMIT ? OFFSET ?
     `,
-      [articlesPerPage, offset]
+      [...queryParams, articlesPerPage, offset]
     );
     articles = rows;
 
@@ -111,7 +122,7 @@ const paginationArray = generatePagination(currentPage, totalPages);
           Semua
         </a>
         {
-          categories.map((cat) => (
+          categories.map((cat: any) => (
             <a
               href={`/articles?category=${cat.slug}`}
               class={`px-6 py-2 rounded-full font-medium whitespace-nowrap transition-colors ${
@@ -131,7 +142,7 @@ const paginationArray = generatePagination(currentPage, totalPages);
     {
       articles.length > 0 ? (
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-12">
-          {articles.map((article) => (
+          {articles.map((article: any) => (
             <article class="group bg-white dark:bg-gray-950 rounded-xl overflow-hidden shadow-sm hover:shadow-xl transition-all">
               <div class="aspect-video overflow-hidden relative">
                 {article.featured_image ? (

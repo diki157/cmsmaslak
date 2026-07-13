@@ -22,75 +22,146 @@ if (pool) {
 <AdminLayout title="Gallery">
   <div class="flex justify-between items-center mb-6">
     <h1 class="text-3xl font-bold">Gallery</h1>
-    <div>
-      <input type="file" id="file-upload" class="hidden" accept="image/*" />
-      <Button id="upload-btn">Upload Image</Button>
+    <div class="flex gap-2">
+      <!-- Image Upload -->
+      <input
+        type="file"
+        id="image-upload"
+        class="hidden"
+        accept="image/*,image/avif"
+      />
+      <Button id="upload-image-btn">Upload Image</Button>
+
+      <!-- Document Upload -->
+      <input
+        type="file"
+        id="doc-upload"
+        class="hidden"
+        accept=".pdf,.doc,.docx,.xls,.xlsx,.txt"
+      />
+      <Button id="upload-doc-btn" variant="outline">Upload Document</Button>
     </div>
   </div>
 
   <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
     {
-      images.map((image) => (
-        <Card
-          class="overflow-hidden group relative image-card"
-          data-card-id={image.id}
-        >
-          <div class="aspect-square relative bg-muted flex items-center justify-center">
-            <img
-              src={image.path}
-              alt={image.original_name}
-              class="object-cover w-full h-full transition-transform group-hover:scale-105"
-              onerror="this.parentElement.parentElement.style.display='none'"
-            />
-          </div>
-          <div class="p-2 text-xs truncate text-center bg-muted">
-            {image.original_name}
-          </div>
-          <button
-            class="absolute top-2 right-2 bg-destructive text-white p-1 rounded opacity-0 group-hover:opacity-100 transition-opacity delete-btn"
-            data-id={image.id}
+      images.map((image: any) => {
+        const isImage = /\.(jpg|jpeg|png|webp|gif|avif)$/i.test(image.path);
+        const ext = image.path.split(".").pop().toLowerCase();
+
+        return (
+          <Card
+            class="overflow-hidden group relative image-card"
+            data-card-id={image.id}
           >
-            X
-          </button>
-        </Card>
-      ))
+            <div class="aspect-square relative bg-muted flex items-center justify-center">
+              {isImage ? (
+                <img
+                  src={image.path}
+                  alt={image.original_name}
+                  class="object-cover w-full h-full transition-transform group-hover:scale-105 cursor-pointer preview-img"
+                />
+              ) : (
+                <div
+                  class="flex flex-col items-center justify-center p-4 cursor-pointer preview-file"
+                  data-path={image.path}
+                  data-name={image.original_name}
+                >
+                  <div class="w-16 h-16 bg-primary/10 rounded flex items-center justify-center mb-2">
+                    <span class="text-xs font-bold uppercase text-primary">
+                      {ext}
+                    </span>
+                  </div>
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="32"
+                    height="32"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    class="text-muted-foreground"
+                  >
+                    <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" />
+                    <polyline points="14 2 14 8 20 8" />
+                  </svg>
+                </div>
+              )}
+            </div>
+            <div class="p-2 text-xs truncate text-center bg-muted">
+              {image.original_name}
+            </div>
+
+            {/* Action Buttons Overlay */}
+            <div class="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+              <button
+                class="copy-url-btn bg-white/90 dark:bg-black/90 text-primary p-1.5 rounded shadow-sm hover:scale-110 transition-transform"
+                data-url={image.path}
+                title="Copy URL"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                  <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                </svg>
+              </button>
+              <button
+                class="bg-destructive text-white p-1.5 rounded shadow-sm hover:scale-110 transition-transform delete-btn"
+                data-id={image.id}
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M3 6h18" />
+                  <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                  <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                  <line x1="10" x2="10" y1="11" y2="17" />
+                  <line x1="14" x2="14" y1="11" y2="17" />
+                </svg>
+              </button>
+            </div>
+          </Card>
+        );
+      })
     }
   </div>
 
   <script>
-    const uploadBtn = document.getElementById("upload-btn");
-    const fileInput = document.getElementById("file-upload");
+    declare var Swal: any;
 
-    uploadBtn.addEventListener("click", () => fileInput.click());
+  document.addEventListener("astro:page-load", () => {
+    const uploadImageBtn = document.getElementById("upload-image-btn");
+    const imageInput = document.getElementById("image-upload");
+    const uploadDocBtn = document.getElementById("upload-doc-btn");
+    const docInput = document.getElementById("doc-upload");
 
-    fileInput.addEventListener("change", async (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-
-      // Validate file type
-      const validTypes = [
-        "image/jpeg",
-        "image/jpg",
-        "image/png",
-        "image/webp",
-        "image/gif",
-      ];
-      if (!validTypes.includes(file.type)) {
-        await Swal.fire({
-          title: "Tipe File Tidak Valid!",
-          text: "Hanya file gambar (JPG, PNG, WEBP, GIF) yang diizinkan",
-          icon: "error",
-        });
-        e.target.value = ""; // Reset input
-        return;
-      }
-
+    const handleUpload = async (file: File, btn: HTMLElement) => {
       const formData = new FormData();
       formData.append("file", file);
 
+      const originalText = btn.textContent;
       try {
-        uploadBtn.disabled = true;
-        uploadBtn.textContent = "Uploading...";
+        (btn as HTMLButtonElement).disabled = true;
+        btn.textContent = "Uploading...";
 
         const res = await fetch("/api/upload", {
           method: "POST",
@@ -102,7 +173,7 @@ if (pool) {
         if (res.ok) {
           await Swal.fire({
             title: "Berhasil!",
-            text: "Gambar berhasil diupload",
+            text: "File berhasil diupload",
             icon: "success",
             timer: 1500,
             showConfirmButton: false,
@@ -111,7 +182,7 @@ if (pool) {
         } else {
           await Swal.fire({
             title: "Upload Gagal!",
-            text: data.error || "Gagal mengupload gambar",
+            text: data.error || "Gagal mengupload file",
             icon: "error",
           });
         }
@@ -123,10 +194,89 @@ if (pool) {
           icon: "error",
         });
       } finally {
-        uploadBtn.disabled = false;
-        uploadBtn.textContent = "Upload Image";
-        e.target.value = ""; // Reset input
+        (btn as HTMLButtonElement).disabled = false;
+        btn.textContent = originalText;
       }
+    };
+
+    uploadImageBtn?.addEventListener("click", () => imageInput?.click());
+    uploadDocBtn?.addEventListener("click", () => docInput?.click());
+
+    imageInput?.addEventListener("change", (e) => {
+      const file = (e.target as HTMLInputElement).files?.[0];
+      if (file) handleUpload(file, uploadImageBtn!);
+      (e.target as HTMLInputElement).value = "";
+    });
+
+    docInput?.addEventListener("change", (e) => {
+      const file = (e.target as HTMLInputElement).files?.[0];
+      if (file) handleUpload(file, uploadDocBtn!);
+      (e.target as HTMLInputElement).value = "";
+    });
+
+    // Copy URL functionality
+    const copyButtons = document.querySelectorAll(".copy-url-btn");
+    copyButtons.forEach((btn) => {
+      btn.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        const url = (btn as HTMLElement).dataset.url;
+        if (!url) return;
+
+        // Construct absolute URL
+        const fullUrl = url.startsWith("http")
+          ? url
+          : window.location.origin + url;
+
+        try {
+          await navigator.clipboard.writeText(fullUrl);
+          await Swal.fire({
+            title: "Copied!",
+            text: "URL berhasil disalin ke clipboard",
+            icon: "success",
+            timer: 1000,
+            showConfirmButton: false,
+            toast: true,
+            position: "top-end",
+          });
+        } catch (err) {
+          console.error("Gagal menyalin:", err);
+        }
+      });
+    });
+
+    // Preview functionality (Image)
+    const previewImages = document.querySelectorAll(
+      ".preview-img"
+    ) as NodeListOf<HTMLImageElement>;
+    previewImages.forEach((img) => {
+      img.addEventListener("click", () => {
+        const src = img.src;
+        const alt = img.alt;
+
+        Swal.fire({
+          imageUrl: src,
+          imageAlt: alt,
+          title: alt,
+          showConfirmButton: false,
+          showCloseButton: true,
+          width: "auto",
+          maxWidth: "90vw",
+          customClass: {
+            image: "max-h-[80vh] object-contain rounded-lg",
+          },
+        });
+      });
+    });
+
+    // Preview functionality (Documents)
+    const previewFiles = document.querySelectorAll(".preview-file");
+    previewFiles.forEach((file) => {
+      file.addEventListener("click", () => {
+        const path = (file as HTMLElement).dataset.path;
+        if (path) {
+          window.open(path, "_blank");
+        }
+      });
     });
 
     // Delete functionality
@@ -134,12 +284,13 @@ if (pool) {
 
     deleteButtons.forEach((btn) => {
       btn.addEventListener("click", async (e) => {
-        const id = e.target.dataset.id;
+        const target = e.currentTarget as HTMLElement;
+        const id = target.dataset.id;
 
         // Use SweetAlert2 for confirmation
         const result = await Swal.fire({
-          title: "Hapus Gambar?",
-          text: "Gambar yang dihapus tidak dapat dikembalikan!",
+          title: "Hapus File?",
+          text: "File yang dihapus tidak dapat dikembalikan!",
           icon: "warning",
           showCancelButton: true,
           confirmButtonColor: "#d33",
@@ -160,7 +311,7 @@ if (pool) {
           if (res.ok) {
             await Swal.fire({
               title: "Terhapus!",
-              text: "Gambar berhasil dihapus",
+              text: "File berhasil dihapus",
               icon: "success",
               timer: 1500,
               showConfirmButton: false,
@@ -170,7 +321,7 @@ if (pool) {
             const data = await res.json();
             await Swal.fire({
               title: "Error!",
-              text: data.error || "Gagal menghapus gambar",
+              text: data.error || "Gagal menghapus file",
               icon: "error",
             });
           }
@@ -184,5 +335,6 @@ if (pool) {
         }
       });
     });
+  });
   </script>
 </AdminLayout>

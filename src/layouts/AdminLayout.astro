@@ -2,7 +2,7 @@
 import "@/styles/global.css";
 import Sidebar from "@/components/admin/Sidebar.astro";
 import Breadcrumb from "@/components/admin/Breadcrumb.astro";
-
+import { ClientRouter } from "astro:transitions";
 import { getDB } from "@/lib/db";
 
 const { title } = Astro.props;
@@ -16,7 +16,7 @@ let logoUrl = "/favicon.svg";
 if (pool) {
   try {
     const [rows] = await pool.query(
-      "SELECT value FROM settings WHERE key_name = 'logo_url'"
+      "SELECT value FROM settings WHERE key_name = 'logo_url'",
     );
     if (rows.length > 0 && rows[0].value) {
       logoUrl = rows[0].value;
@@ -94,3 +94,4 @@ const permissions = Astro.locals.permissions || {};
     <slot name="scripts" />
   </body>
 </html>
+<ClientRouter />
